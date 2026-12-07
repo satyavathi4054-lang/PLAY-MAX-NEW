@@ -1,4 +1,5 @@
 name: Build PLAY MAX User APK
+# Re-run the User App APK build after the previous GitHub runner startup failure.
 
 on:
   workflow_dispatch:
