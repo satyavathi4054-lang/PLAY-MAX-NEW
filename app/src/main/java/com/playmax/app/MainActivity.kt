@@ -199,7 +199,7 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
 
         val title = string("title", "name") ?: return null
         val stream = string("stream_url", "streamUrl", "url", "video_url", "videoUrl") ?: ""
-        val langs = stringList("audioLanguages", "audio_languages", "langs", "languages")
+        val langs = stringList("languages", "audioLanguages", "audio_languages", "langs")
         val directorValue = get("director")
         val director = when (directorValue) {
             is Map<*, *> -> Person(
