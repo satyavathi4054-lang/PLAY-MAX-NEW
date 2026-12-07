@@ -1112,7 +1112,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     val playbackTitle = episode?.title ?: m.title
     val player = remember(m.id, episode?.id) {
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
-        ExoPlayer.Builder(ctx, DefaultRenderersFactory(ctx).setEnableDecoderFallback(true))
+        ExoPlayer.Builder(ctx, DefaultRenderersFactory(ctx)\n            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)\n            .setEnableDecoderFallback(true))
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
@@ -1542,9 +1542,18 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             PanelHeader("Audio")
                             if (audio.isEmpty()) PanelOption("Default", true) {}
                             audio.forEach { g ->
-                                for (i in 0 until g.length) if (g.isTrackSupported(i)) {
-                                    PanelOption(audioLabel(g.getTrackFormat(i)), g.isTrackSelected(i)) {
-                                        player.pick(g, i); panel = false
+                                for (i in 0 until g.length) {
+                                    val supported = g.isTrackSupported(i)
+                                    val label = audioLabel(g.getTrackFormat(i))
+                                    PanelOption(
+                                        if (supported) label else "$label (Not supported on this device)",
+                                        g.isTrackSelected(i),
+                                        enabled = supported
+                                    ) {
+                                        if (supported) {
+                                            player.pick(g, i)
+                                            panel = false
+                                        }
                                     }
                                 }
                             }
@@ -1600,12 +1609,12 @@ fun PanelHeader(text: String) {
 }
 
 @Composable
-fun PanelOption(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+fun PanelOption(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(28.dp)) {
             if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = Red, modifier = Modifier.size(20.dp))
         }
-        Text(label, color = if (selected) Color.White else Grey, fontSize = 15.sp)
+        Text(label, color = if (!enabled) Color(0xFF777777) else if (selected) Color.White else Grey, fontSize = 15.sp)
     }
 }
 
