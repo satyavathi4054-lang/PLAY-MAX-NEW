@@ -625,7 +625,7 @@ fun HomeScreen(
 
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            Column(Modifier.padding(horizontal = 14.dp).padding(top = 38.dp, bottom = 12.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp).padding(top = 10.dp, bottom = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { Logo(30.dp) }
                     Icon(Icons.Filled.Cast, contentDescription = "Cast", tint = Color.White)
@@ -657,12 +657,12 @@ fun HomeScreen(
                     AsyncImage(model = hero.poster, contentDescription = hero.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(0.35f to Color.Transparent, 0.98f to Bg))))
-                Text(
-                    hero.title, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black, lineHeight = 38.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 70.dp, start = 24.dp, end = 24.dp)
-                )
-                Column(Modifier.align(Alignment.BottomCenter).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
+                    Text(
+                        hero.title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black,
+                        lineHeight = 34.sp, maxLines = 2,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                    )
                     Text(listOf(hero.genre, hero.year).filter { it.isNotBlank() }.distinct().joinToString(" • "), color = Color(0xFFDDDDDD), fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
