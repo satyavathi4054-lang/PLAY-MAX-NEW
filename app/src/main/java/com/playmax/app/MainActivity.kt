@@ -184,41 +184,68 @@ private fun cleanPersonName(raw: String?): String {
 
 private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
     return try {
-    val title = getString("title") ?: getString("name") ?: return null
-    val stream = getString("stream_url") ?: getString("url") ?: getString("video_url") ?: ""
-    val languageValues = (get("audio_languages") ?: get("langs") ?: get("languages")) as? List<*> ?: emptyList<Any>()
-    val langs = languageValues.mapNotNull { it?.toString()?.takeIf(String::isNotBlank) }
-    val directorMap = get("director") as? Map<*, *>
-    val director = if (directorMap != null) Person(
-        cleanPersonName(directorMap["name"]?.toString() ?: directorMap["title"]?.toString() ?: "Director"),
-        directorMap["role"]?.toString() ?: "Director",
-        directorMap["photo"]?.toString() ?: ""
-    ) else Person(cleanPersonName(getString("director") ?: "Director"), "Director")
-    val cast = (get("cast") as? List<*>)?.mapNotNull { item ->
-        val person = item as? Map<*, *> ?: return@mapNotNull null
-        Person(cleanPersonName(person["name"]?.toString() ?: return@mapNotNull null),
-            person["role"]?.toString() ?: "Cast",
-            person["photo"]?.toString() ?: "")
-    } ?: emptyList()
-    val palette = listOf(Color(0xFF8E2DE2), Color(0xFF1E88E5), Color(0xFFD81B60), Color(0xFF00897B), Color(0xFFF4511E), Color(0xFF6D4C41))
-    Movie(
-        id = index,
-        title = title,
-        genre = getString("genre") ?: getString("category") ?: "Drama",
-        year = getString("year") ?: "",
-        rating = getString("rating") ?: "U/A",
-        match = (getLong("match")?.toInt() ?: 90).coerceIn(0, 100),
-        length = getString("length") ?: getString("duration") ?: "",
-        desc = getString("description") ?: getString("desc") ?: "",
-        color = palette[index % palette.size],
-        url = stream,
-        series = getBoolean("series") ?: (getString("type")?.contains("series", true) == true),
-        langs = langs,
-        director = director,
-        cast = cast,
-        poster = getString("poster") ?: getString("poster_url") ?: getString("thumbnail") ?: ""
-    )
-} catch (_: Exception) { null }
+        fun string(vararg keys: String): String? =
+            keys.firstNotNullOfOrNull { key -> get(key)?.toString()?.takeIf { it.isNotBlank() } }
+
+        fun stringList(vararg keys: String): List<String> {
+            val value = keys.firstNotNullOfOrNull { key -> get(key)?.takeIf { it !is String || it.isNotBlank() } }
+                ?: return emptyList()
+            return when (value) {
+                is List<*> -> value.mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotBlank) }
+                is String -> value.split(",", "|").map { it.trim() }.filter { it.isNotBlank() }
+                else -> emptyList()
+            }
+        }
+
+        val title = string("title", "name") ?: return null
+        val stream = string("stream_url", "streamUrl", "url", "video_url", "videoUrl") ?: ""
+        val langs = stringList("audioLanguages", "audio_languages", "langs", "languages")
+        val directorValue = get("director")
+        val director = when (directorValue) {
+            is Map<*, *> -> Person(
+                cleanPersonName(directorValue["name"]?.toString() ?: directorValue["title"]?.toString() ?: "Director"),
+                directorValue["role"]?.toString() ?: "Director",
+                directorValue["photo"]?.toString() ?: ""
+            )
+            else -> Person(cleanPersonName(directorValue?.toString() ?: "Director"), "Director")
+        }
+        val castValue = get("cast")
+        val cast = when (castValue) {
+            is List<*> -> castValue.mapNotNull { item ->
+                when (item) {
+                    is Map<*, *> -> {
+                        val name = item["name"]?.toString()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        Person(cleanPersonName(name), item["role"]?.toString() ?: "Cast", item["photo"]?.toString() ?: "")
+                    }
+                    is String -> Person(cleanPersonName(item), "Cast")
+                    else -> null
+                }
+            }
+            is String -> castValue.split(",", "|").map { it.trim() }.filter { it.isNotBlank() }
+                .distinctBy { it.lowercase(Locale.ROOT) }.map { Person(cleanPersonName(it), "Cast") }
+            else -> emptyList()
+        }
+        val genreValues = stringList("genres", "genre", "category")
+        val genre = genreValues.distinctBy { it.lowercase(Locale.ROOT) }.joinToString(", ").ifBlank { "Drama" }
+        val palette = listOf(Color(0xFF8E2DE2), Color(0xFF1E88E5), Color(0xFFD81B60), Color(0xFF00897B), Color(0xFFF4511E), Color(0xFF6D4C41))
+        Movie(
+            id = index,
+            title = title,
+            genre = genre,
+            year = string("year") ?: "",
+            rating = string("rating", "certificate") ?: "U/A",
+            match = (getLong("match")?.toInt() ?: 90).coerceIn(0, 100),
+            length = string("length", "duration") ?: "",
+            desc = string("description", "desc") ?: "",
+            color = palette[index % palette.size],
+            url = stream,
+            series = getBoolean("series") ?: (string("type")?.contains("series", true) == true),
+            langs = langs,
+            director = director,
+            cast = cast,
+            poster = string("poster", "poster_url", "posterUrl", "thumbnail") ?: ""
+        )
+    } catch (_: Exception) { null }
 }
 
 private fun movieById(id: Int): Movie = MOVIES.firstOrNull { it.id == id }
