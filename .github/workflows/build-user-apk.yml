@@ -45,6 +45,10 @@ jobs:
           test -f "$PROJECT/app/src/main/java/com/playmax/app/MainActivity.kt"
           grep -q 'FirebaseFirestore.getInstance().collection("content")' "$PROJECT/app/src/main/java/com/playmax/app/MainActivity.kt"
           grep -q 'setDefaultUncaughtExceptionHandler' "$PROJECT/app/src/main/java/com/playmax/app/MainActivity.kt"
+          # Align every Media3 module and the LGPL FFmpeg decoder with Media3 1.11.1.
+          sed -i "s/:1.5.1'/:1.11.1'/g" "$PROJECT/app/build.gradle"
+          grep -q "media3-ffmpeg-decoder" "$PROJECT/app/build.gradle" || sed -i "/media3-datasource:1.11.1/a\\    implementation 'io.put:media3-ffmpeg-decoder:1.11.1+2'" "$PROJECT/app/build.gradle"
+          grep -q "media3-ffmpeg-decoder:1.11.1+2" "$PROJECT/app/build.gradle"
 
       - name: Use latest repository MainActivity in Android project
         run: |
