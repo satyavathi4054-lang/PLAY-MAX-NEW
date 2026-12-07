@@ -179,6 +179,7 @@ data class Movie(
     val director: Person,
     val cast: List<Person>,
     val poster: String = "",
+    val continueWatchingImage: String = "",
     val firestoreId: String = "",
     val episodes: List<Episode> = emptyList()
 )
@@ -258,6 +259,7 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
             director = director,
             cast = cast,
             poster = string("poster", "poster_url", "posterUrl", "thumbnail") ?: "",
+            continueWatchingImage = string("continueWatchingImage", "continue_watching_image", "continueWatchingPoster") ?: "",
             firestoreId = id
         )
     } catch (_: Exception) { null }
@@ -775,10 +777,11 @@ fun HomeScreen(
                                     .clickable { onPlay(m.id) },
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (m.poster.isNotBlank()) {
+                                val continueImage = m.continueWatchingImage.ifBlank { m.poster }
+                                if (continueImage.isNotBlank()) {
                                     AsyncImage(
-                                        model = m.poster,
-                                        contentDescription = m.title,
+                                        model = continueImage,
+                                        contentDescription = "${m.title} Continue Watching thumbnail",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
