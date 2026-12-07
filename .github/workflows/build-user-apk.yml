@@ -5,7 +5,7 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY.zip'
+      - 'PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip'
       - '.github/workflows/build-user-apk.yml'
 
 permissions:
@@ -34,75 +34,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract Firestore-only Android project ZIP
+      - name: Extract Firebase Android project ZIP
         run: |
           mkdir -p extracted
-          unzip -q PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY.zip -d extracted
+          unzip -q PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip -d extracted
           test -f extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/settings.gradle
-          test -f extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/build.gradle
-
-      - name: Apply startup crash guard
-        working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/src/main/java/com/playmax/app/MainActivity.kt")
-          s = p.read_text()
-          old = """        // Preserve the supplied Compose UI; populate its catalogue exclusively from Firestore.
-                  FirebaseFirestore.getInstance().collection("content").get()
-                      .addOnSuccessListener { snapshot ->
-                          MOVIES = snapshot.documents.mapIndexedNotNull { index, doc -> doc.toPlayMaxMovie(index) }
-                      }
-                      .addOnFailureListener { error ->
-                          Toast.makeText(this, "Could not load movies from Firebase: ${error.localizedMessage ?: "check Firestore access"}", Toast.LENGTH_LONG).show()
-                      }
-                  setContent {
-          """
-          new = """        // Render the app first so a Firebase startup/configuration problem cannot close the app.
-                  setContent {
-          """
-          if old not in s:
-              raise SystemExit("Expected MainActivity startup block not found; refusing to modify source.")
-          s = s.replace(old, new, 1)
-          marker = """                Root()
-            }
-        }
-    }
-}
-"""
-          replacement = """                Root()
-            }
-        }
-
-        // Load the Firestore catalogue after the first UI frame; keep the app usable if Firebase fails.
-        try {
-            FirebaseFirestore.getInstance().collection("content").get()
-                .addOnSuccessListener { snapshot ->
-                    MOVIES = snapshot.documents.mapIndexedNotNull { index, doc -> doc.toPlayMaxMovie(index) }
-                }
-                .addOnFailureListener { error ->
-                    Toast.makeText(this, "Could not load movies from Firebase: ${error.localizedMessage ?: "check Firestore access"}", Toast.LENGTH_LONG).show()
-                }
-        } catch (error: Exception) {
-            Toast.makeText(this, "Firebase initialization failed: ${error.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
-        }
-    }
-}
-"""
-          if marker not in s:
-              raise SystemExit("Expected MainActivity class ending not found; refusing to modify source.")
-          s = s.replace(marker, replacement, 1)
-          p.write_text(s)
-          PY
-
-      - name: Fix Firestore document snapshot type
-        working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
-        run: |
-          FILE=app/src/main/java/com/playmax/app/MainActivity.kt
-          sed -i 's/import com.google.firebase.firestore.QueryDocumentSnapshot/import com.google.firebase.firestore.DocumentSnapshot/' "$FILE"
-          sed -i 's/private fun QueryDocumentSnapshot\.toPlayMaxMovie/private fun DocumentSnapshot.toPlayMaxMovie/' "$FILE"
-          grep -q 'import com.google.firebase.firestore.DocumentSnapshot' "$FILE"
-          grep -q 'private fun DocumentSnapshot.toPlayMaxMovie' "$FILE"
+          test -f extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt
+          grep -q 'FirebaseFirestore.getInstance().collection("content")' extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt
 
       - name: Build debug APK
         working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
@@ -111,6 +49,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PLAY-MAX-User-debug-apk-startup-guard
+          name: PLAY-MAX-User-debug-apk
           path: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
