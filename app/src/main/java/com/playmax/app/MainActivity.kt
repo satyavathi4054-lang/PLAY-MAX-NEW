@@ -1057,6 +1057,20 @@ private suspend fun resolvePlayMaxStream(source: String): Pair<String, Map<Strin
         }
         val parsed = URL(trimmed)
         val userAgent = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
+
+        // A direct media URL (including a signed MKV URL with query parameters)
+        // must not be mistaken for an HTML wrapper if its CDN redirects to a
+        // generic URL or responds with an HTML access page.
+        val originalPath = parsed.path.lowercase(Locale.ROOT)
+        val directMediaPath = Regex("""\\.(mp4|m4v|mkv|webm|mov|ts|m3u8|mpd)$""")
+            .containsMatchIn(originalPath)
+        if (directMediaPath) {
+            return@withContext trimmed to mapOf(
+                "User-Agent" to userAgent,
+                "Referer" to (parsed.protocol + "://" + parsed.host + "/")
+            )
+        }
+
         val connection = (parsed.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             instanceFollowRedirects = true
