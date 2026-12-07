@@ -902,8 +902,8 @@ fun DetailScreen(
                 m.cast.forEach { PersonItem(it) }
             }
 
-            Text("Genres: ${m.genre}, Drama", color = Grey, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
-            Text("Languages: ${m.langs.joinToString(", ")}", color = Grey, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            if (m.genre.isNotBlank()) Text("Genres: ${m.genre.split(",").map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase(Locale.ROOT) }.joinToString(", ")}", color = Grey, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
+            if (m.langs.isNotEmpty()) Text("Languages: ${m.langs.distinctBy { it.trim().lowercase(Locale.ROOT) }.joinToString(", ")}", color = Grey, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
 
             SubHeading("More like this")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
