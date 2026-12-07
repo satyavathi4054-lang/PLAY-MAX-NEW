@@ -1215,7 +1215,20 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                             null
                         )
                     )
-                    setBottomPaddingFraction(0.16f)
+                    // Keep captions inside the visible video picture as Screen Size changes.
+                    val viewW = v.width.toFloat().coerceAtLeast(1f)
+                    val viewH = v.height.toFloat().coerceAtLeast(1f)
+                    val videoSize = player.videoSize
+                    val videoAspect = if (videoSize.height > 0) {
+                        videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio / videoSize.height.toFloat()
+                    } else 0f
+                    val viewAspect = viewW / viewH
+                    val fitHasTopBottomBars = screenSizeMode == 0 && videoAspect > 0f && videoAspect > viewAspect
+                    val topBottomInset = if (fitHasTopBottomBars) {
+                        ((viewH - (viewW / videoAspect)) / 2f).coerceAtLeast(0f)
+                    } else 0f
+                    val captionLift = (viewH * 0.055f).coerceAtLeast(18f)
+                    setBottomPaddingFraction(((topBottomInset + captionLift) / viewH).coerceIn(0.04f, 0.45f))
                     setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second)
                 }
             }
