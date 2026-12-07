@@ -29,7 +29,7 @@ jobs:
       - name: Install Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -49,6 +49,9 @@ jobs:
           sed -i "s/:1.5.1'/:1.11.1'/g" "$PROJECT/app/build.gradle"
           grep -q "media3-ffmpeg-decoder" "$PROJECT/app/build.gradle" || sed -i "/media3-datasource:1.11.1/a\\    implementation 'io.put:media3-ffmpeg-decoder:1.11.1+2'" "$PROJECT/app/build.gradle"
           grep -q "media3-ffmpeg-decoder:1.11.1+2" "$PROJECT/app/build.gradle"
+          # Media3 1.11.1 AAR metadata requires compileSdk 36.
+          sed -i 's/compileSdk 35/compileSdk 36/' "$PROJECT/app/build.gradle"
+          grep -q 'compileSdk 36' "$PROJECT/app/build.gradle"
 
       - name: Use latest repository MainActivity in Android project
         run: |
