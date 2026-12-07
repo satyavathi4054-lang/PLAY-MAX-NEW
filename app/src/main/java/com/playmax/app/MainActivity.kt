@@ -943,6 +943,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
     }
 
     var isPlaying by remember { mutableStateOf(true) }
+    var firstFrameRendered by remember(m.id) { mutableStateOf(false) }
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
@@ -963,6 +964,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onTracksChanged(t: Tracks) { tracks = t }
+            override fun onRenderedFirstFrame() { firstFrameRendered = true }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) showCtl = true
             }
@@ -1039,6 +1041,15 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                 v.subtitleView?.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second)
             }
         )
+        // Keep the movie poster visible until ExoPlayer renders the first video frame.
+        if (!firstFrameRendered && m.poster.isNotBlank()) {
+            AsyncImage(
+                model = m.poster,
+                contentDescription = "${m.title} poster",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().background(Color.Black)
+            )
+        }
 
         // Double tap indicator
         if (dtap != 0) {
