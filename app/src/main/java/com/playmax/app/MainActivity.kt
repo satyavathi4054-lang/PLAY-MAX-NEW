@@ -175,6 +175,12 @@ var MOVIES by mutableStateOf(emptyList<Movie>())
 var catalogueLoading by mutableStateOf(true)
 var catalogueError by mutableStateOf<String?>(null)
 
+private fun cleanPersonName(raw: String?): String {
+    if (raw.isNullOrBlank()) return "Unknown"
+    val parts = raw.split(",").map { it.trim() }.filter { it.isNotBlank() }
+    return parts.distinctBy { it.lowercase(Locale.ROOT) }.joinToString(", ")
+}
+
 private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
     return try {
     val title = getString("title") ?: getString("name") ?: return null
@@ -183,13 +189,13 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
     val langs = languageValues.mapNotNull { it?.toString()?.takeIf(String::isNotBlank) }
     val directorMap = get("director") as? Map<*, *>
     val director = if (directorMap != null) Person(
-        directorMap["name"]?.toString() ?: "Director",
+        cleanPersonName(directorMap["name"]?.toString() ?: directorMap["title"]?.toString() ?: "Director"),
         directorMap["role"]?.toString() ?: "Director",
         directorMap["photo"]?.toString() ?: ""
-    ) else Person(getString("director") ?: "Director", "Director")
+    ) else Person(cleanPersonName(getString("director") ?: "Director"), "Director")
     val cast = (get("cast") as? List<*>)?.mapNotNull { item ->
         val person = item as? Map<*, *> ?: return@mapNotNull null
-        Person(person["name"]?.toString() ?: return@mapNotNull null,
+        Person(cleanPersonName(person["name"]?.toString() ?: return@mapNotNull null),
             person["role"]?.toString() ?: "Cast",
             person["photo"]?.toString() ?: "")
     } ?: emptyList()
