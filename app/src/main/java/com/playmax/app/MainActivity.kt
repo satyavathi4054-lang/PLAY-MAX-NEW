@@ -731,7 +731,7 @@ fun HomeScreen(
                             AsyncImage(
                                 model = movie.poster,
                                 contentDescription = movie.title,
-                                contentScale = ContentScale.Fit,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
