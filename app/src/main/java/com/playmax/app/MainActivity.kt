@@ -707,7 +707,7 @@ fun HomeScreen(
             ) {
                 items(heroes, key = { it.id }) { movie ->
                     Box(
-                        Modifier.width(heroWidth).height(430.dp)
+                        Modifier.width(heroWidth).height(490.dp)
                             .clip(RoundedCornerShape(8.dp)).background(movie.color)
                             .clickable { onOpen(movie.id) }
                     ) {
@@ -715,7 +715,7 @@ fun HomeScreen(
                             AsyncImage(
                                 model = movie.poster,
                                 contentDescription = movie.title,
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -775,6 +775,15 @@ fun HomeScreen(
                                     .clickable { onPlay(m.id) },
                                 contentAlignment = Alignment.Center
                             ) {
+                                if (m.poster.isNotBlank()) {
+                                    AsyncImage(
+                                        model = m.poster,
+                                        contentDescription = m.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x11000000), Color(0x55000000)))))
                                 Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0x66000000)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
                                     Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                                 }
