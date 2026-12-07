@@ -1,11 +1,11 @@
-name: Build PLAY MAX User APK from uploaded ZIP
+name: Build PLAY MAX User APK
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
     paths:
-      - 'PLAY_MAX_MEDIA3_EXOPLAYER_NATIVE_MIGRATION_SOURCE.zip'
+      - 'PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY.zip'
       - '.github/workflows/build-user-apk.yml'
 
 permissions:
@@ -27,46 +27,27 @@ jobs:
       - name: Install Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.13'
+          gradle-version: '8.9'
 
-      - name: Extract uploaded Android project ZIP
+      - name: Extract Firestore-only Android project ZIP
         run: |
           mkdir -p extracted
-          unzip -q PLAY_MAX_MEDIA3_EXOPLAYER_NATIVE_MIGRATION_SOURCE.zip -d extracted
-          test -f extracted/PLAY_MAX_Android_Source/settings.gradle
-          test -f extracted/PLAY_MAX_Android_Source/app/build.gradle
-
-      - name: Fix Kotlin JVM setter name clashes
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          root = Path("extracted/PLAY_MAX_Android_Source")
-          replacements = {
-              "setRate(": "changeRate(",
-              "setAudioTrack(": "changeAudioTrack(",
-              "setSpuTrack(": "changeSpuTrack(",
-          }
-          for p in root.rglob("*.kt"):
-              s = p.read_text()
-              original = s
-              for old, new in replacements.items():
-                  s = s.replace(old, new)
-              if s != original:
-                  p.write_text(s)
-          PY
+          unzip -q PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY.zip -d extracted
+          test -f extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/settings.gradle
+          test -f extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/build.gradle
 
       - name: Build debug APK
-        working-directory: extracted/PLAY_MAX_Android_Source
+        working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: PLAY-MAX-User-debug-apk
-          path: extracted/PLAY_MAX_Android_Source/app/build/outputs/apk/debug/*.apk
+          path: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
