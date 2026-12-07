@@ -953,7 +953,7 @@ fun DetailScreen(
                     if (downloaded) Icons.Filled.Check else Icons.Filled.Download,
                     Color(0xFF2A2A2A), Color.White, Modifier.weight(1f), onDownload
                 )
-                FilledButton("Trailer", Icons.Filled.Movie, Color(0xFF2A2A2A), Color.White, Modifier.weight(1f)) { onPlay(true) }
+                FilledButton("Trailer", Icons.Filled.Movie, Color(0xFF2A2A2A), Color.White, Modifier.weight(1f)) { onPlay(true, null) }
             }
             Text(m.desc, color = Color(0xFFDDDDDD), fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 16.dp, bottom = 14.dp))
             Row(Modifier.clickable { onList() }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
