@@ -972,6 +972,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
 
     var isPlaying by remember { mutableStateOf(true) }
     var firstFrameRendered by remember(m.id) { mutableStateOf(false) }
+    var playerError by remember(m.id) { mutableStateOf<String?>(null) }
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
@@ -993,6 +994,11 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onTracksChanged(t: Tracks) { tracks = t }
             override fun onRenderedFirstFrame() { firstFrameRendered = true }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                playerError = error.message ?: error.errorCodeName
+                firstFrameRendered = false
+                showCtl = true
+            }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) showCtl = true
             }
@@ -1077,6 +1083,23 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().background(Color.Black)
             )
+        }
+        if (playerError != null) {
+            Column(
+                Modifier.align(Alignment.Center).padding(24.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(Color(0xE6000000)).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Unable to play this video", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(playerError ?: "Playback error", color = Color(0xFFCCCCCC), fontSize = 12.sp, maxLines = 3, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
+                FilledButton("Retry", Icons.Filled.PlayArrow, Color.White, Color.Black, Modifier.fillMaxWidth()) {
+                    playerError = null
+                    firstFrameRendered = false
+                    player.seekTo(0)
+                    player.prepare()
+                    player.playWhenReady = true
+                }
+            }
         }
 
         // Double tap indicator
