@@ -796,11 +796,13 @@ fun HomeScreen(
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 "${k + 1}",
+                                maxLines = 1,
+                                softWrap = false,
                                 style = TextStyle(
                                     color = Color(0xFF6B6B6B), fontSize = 110.sp, fontWeight = FontWeight.ExtraBold,
                                     drawStyle = Stroke(width = 8f)
                                 ),
-                                modifier = Modifier.width(70.dp)
+                                modifier = Modifier.width(if (k + 1 == 10) 132.dp else 70.dp)
                             )
                             Poster(top[k], Modifier.width(96.dp).height(140.dp)) { onOpen(top[k].id) }
                             Spacer(Modifier.width(6.dp))
