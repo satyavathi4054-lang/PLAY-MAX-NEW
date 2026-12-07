@@ -1075,7 +1075,7 @@ private suspend fun resolvePlayMaxStream(source: String): Pair<String, Map<Strin
             val disposition = connection.getHeaderField("Content-Disposition").orEmpty().lowercase(Locale.ROOT)
             val isMediaType = type.startsWith("video/") || type.startsWith("audio/") ||
                 type.contains("mpegurl") || type.contains("dash+xml") ||
-                type == "application/octet-stream" && Regex("""\.(mp4|m4v|mkv|webm|mov|ts|m3u8|mpd)(?:$|\\?)""").containsMatchIn(disposition)
+                type == "application/octet-stream" && Regex("""\.(mp4|m4v|mkv|webm|mov|ts|m3u8|mpd)(?:$|\?)""").containsMatchIn(disposition)
             val isMediaPath = Regex("""\.(mp4|m4v|mkv|webm|mov|ts|m3u8|mpd)$""").containsMatchIn(path)
             if (isMediaType || isMediaPath) {
                 return@withContext connection.url.toString() to mapOf("User-Agent" to userAgent)
