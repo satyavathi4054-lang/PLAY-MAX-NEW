@@ -6,6 +6,11 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
+import android.util.Log
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -240,8 +245,49 @@ class Store(ctx: Context) {
 // ---------------------------------------------------------------- activity
 
 class MainActivity : ComponentActivity() {
+
+    // If the app crashes, the error is saved and shown on screen the next time it opens.
+    private fun showCrash(trace: String) {
+        val tv = TextView(this).apply {
+            text = trace
+            setTextIsSelectable(true)
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 11f
+            setPadding(24, 24, 24, 24)
+        }
+        val btn = Button(this).apply {
+            text = "Clear error and open app"
+            setOnClickListener {
+                getSharedPreferences("crash", MODE_PRIVATE).edit().clear().apply()
+                recreate()
+            }
+        }
+        val scroll = ScrollView(this).apply { addView(tv) }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(android.graphics.Color.BLACK)
+            addView(btn)
+            addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        setContentView(col)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crashPrefs = getSharedPreferences("crash", MODE_PRIVATE)
+        val last = crashPrefs.getString("trace", null)
+        if (last != null) {
+            showCrash(last)
+            return
+        }
+        val old = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                crashPrefs.edit().putString("trace", Log.getStackTraceString(e).take(7000)).commit()
+            } catch (_: Throwable) {
+            }
+            old?.uncaughtException(t, e)
+        }
         WindowCompat.setDecorFitsSystemWindows(window, true)
         setContent {
             MaterialTheme(
@@ -470,9 +516,11 @@ fun SectionTitle(text: String) {
 @Composable
 fun Shelf(title: String, list: List<Movie>, onOpen: (Int) -> Unit) {
     if (list.isEmpty()) return
-    SectionTitle(title)
-    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(list) { m -> Poster(m, Modifier.width(108.dp).height(160.dp)) { onOpen(m.id) } }
+    Column {
+        SectionTitle(title)
+        LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(list) { m -> Poster(m, Modifier.width(108.dp).height(160.dp)) { onOpen(m.id) } }
+        }
     }
 }
 
@@ -559,8 +607,8 @@ fun HomeScreen(
             }
         }
         if (continueList.isNotEmpty()) {
+            item { SectionTitle("Continue watching") }
             item {
-                SectionTitle("Continue watching")
                 LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(continueList) { m ->
                         val frac = (store.pos(m.id).toFloat() / store.dur(m.id)).coerceIn(0f, 1f)
@@ -586,7 +634,7 @@ fun HomeScreen(
         item { Shelf("Trending now", shown, onOpen) }
         item {
             val top = listOf(3, 0, 2, 1, 4).map { movieById(it) }.filter { matchesChip(it, chip) }
-            if (top.isNotEmpty()) {
+            if (top.isNotEmpty()) Column {
                 SectionTitle("Top 10 in India today")
                 LazyRow(contentPadding = PaddingValues(horizontal = 14.dp)) {
                     items(top.size) { k ->
