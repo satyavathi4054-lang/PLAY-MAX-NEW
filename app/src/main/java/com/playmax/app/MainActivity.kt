@@ -159,6 +159,8 @@ private val Grey = Color(0xFF9A9A9A)
 
 data class Person(val name: String, val role: String, val photo: String = "")
 
+data class Episode(val id: String, val number: Int, val title: String, val url: String, val season: Int = 1)
+
 data class Movie(
     val id: Int,
     val title: String,
@@ -174,7 +176,9 @@ data class Movie(
     val langs: List<String>,
     val director: Person,
     val cast: List<Person>,
-    val poster: String = ""
+    val poster: String = "",
+    val firestoreId: String = "",
+    val episodes: List<Episode> = emptyList()
 )
 
 private const val BASE = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/"
@@ -251,7 +255,8 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
             langs = langs,
             director = director,
             cast = cast,
-            poster = string("poster", "poster_url", "posterUrl", "thumbnail") ?: ""
+            poster = string("poster", "poster_url", "posterUrl", "thumbnail") ?: "",
+            firestoreId = id
         )
     } catch (_: Exception) { null }
 }
@@ -344,9 +349,38 @@ class MainActivity : ComponentActivity() {
         try {
             FirebaseFirestore.getInstance().collection("content").get()
                 .addOnSuccessListener { snapshot ->
-                    MOVIES = snapshot.documents.mapIndexedNotNull { index, doc -> doc.toPlayMaxMovie(index) }
-                    catalogueLoading = false
+                    val docs = snapshot.documents
+                    MOVIES = docs.mapIndexedNotNull { index, doc -> doc.toPlayMaxMovie(index) }
                     catalogueError = if (MOVIES.isEmpty()) "No movies found in Firebase collection: content" else null
+                    val seriesDocs = docs.filter { doc ->
+                        val type = doc.getString("type").orEmpty()
+                        doc.getBoolean("series") == true || type.equals("series", true) || type.equals("webseries", true)
+                    }
+                    if (seriesDocs.isEmpty()) {
+                        catalogueLoading = false
+                    } else {
+                        var pending = seriesDocs.size
+                        seriesDocs.forEach { doc ->
+                            doc.reference.collection("episodes").orderBy("number").get()
+                                .addOnSuccessListener { epSnapshot ->
+                                    val episodes = epSnapshot.documents.mapNotNull { ep ->
+                                        val url = ep.getString("url").orEmpty().trim()
+                                        if (url.isBlank()) null else Episode(
+                                            id = ep.id,
+                                            number = (ep.getLong("number") ?: 1L).toInt(),
+                                            title = ep.getString("title")?.takeIf { it.isNotBlank() } ?: "Episode ${ep.getLong("number") ?: 1L}",
+                                            url = url,
+                                            season = (ep.getLong("season") ?: (doc.getLong("season") ?: 1L)).toInt()
+                                        )
+                                    }
+                                    MOVIES = MOVIES.map { movie -> if (movie.firestoreId == doc.id) movie.copy(episodes = episodes) else movie }
+                                }
+                                .addOnCompleteListener {
+                                    pending--
+                                    if (pending == 0) catalogueLoading = false
+                                }
+                        }
+                    }
                 }
                 .addOnFailureListener { error ->
                     catalogueLoading = false
@@ -361,7 +395,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class PlayReq(val id: Int, val trailer: Boolean = false)
+private data class PlayReq(val id: Int, val trailer: Boolean = false, val episode: Episode? = null)
 
 @Composable
 fun Root() {
@@ -441,8 +475,15 @@ fun App() {
             req != null -> PlayerScreen(
                 m = movieById(req.id),
                 trailer = req.trailer,
+                episode = req.episode,
                 store = store,
-                onNext = { playReq = PlayReq((req.id + 1) % MOVIES.size) },
+                onNext = {
+                    val current = movieById(req.id)
+                    val nextIndex = current.episodes.indexOfFirst { it.id == req.episode?.id } + 1
+                    playReq = if (req.episode != null && nextIndex in current.episodes.indices) {
+                        PlayReq(req.id, false, current.episodes[nextIndex])
+                    } else PlayReq((req.id + 1) % MOVIES.size)
+                },
                 onExit = { playReq = null }
             )
 
@@ -451,7 +492,7 @@ fun App() {
                 inList = did in myList,
                 downloaded = did in downloads,
                 onBack = { detailId = null },
-                onPlay = { trailer -> playReq = PlayReq(did, trailer) },
+                onPlay = { trailer, episode -> playReq = PlayReq(did, trailer, episode) },
                 onList = { toggleList(did) },
                 onDownload = { toggleDownload(did) },
                 onOpen = { detailId = it }
@@ -874,7 +915,7 @@ fun DetailScreen(
     inList: Boolean,
     downloaded: Boolean,
     onBack: () -> Unit,
-    onPlay: (Boolean) -> Unit,
+    onPlay: (Boolean, Episode?) -> Unit,
     onList: () -> Unit,
     onDownload: () -> Unit,
     onOpen: (Int) -> Unit
@@ -891,7 +932,7 @@ fun DetailScreen(
             ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Box(
                 Modifier.align(Alignment.Center).size(64.dp).clip(CircleShape).background(Color(0x66000000))
-                    .border(2.dp, Color.White, CircleShape).clickable { onPlay(false) },
+                    .border(2.dp, Color.White, CircleShape).clickable { onPlay(false, m.episodes.firstOrNull()) },
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(38.dp)) }
         }
@@ -904,7 +945,7 @@ fun DetailScreen(
                 Text(m.length, color = Grey, fontSize = 13.sp)
                 Text("HD", color = Grey, fontSize = 10.sp, modifier = Modifier.border(1.dp, Color(0xFF777777)).padding(horizontal = 4.dp))
             }
-            FilledButton("Play", Icons.Filled.PlayArrow, Color.White, Color.Black, Modifier.fillMaxWidth()) { onPlay(false) }
+            FilledButton("Play", Icons.Filled.PlayArrow, Color.White, Color.Black, Modifier.fillMaxWidth()) { onPlay(false, m.episodes.firstOrNull()) }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledButton(
@@ -923,17 +964,18 @@ fun DetailScreen(
 
             if (m.series) {
                 SubHeading("Episodes")
-                (1..4).forEach { k ->
-                    Row(Modifier.fillMaxWidth().clickable { onPlay(false) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(m.color), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
-                        }
-                        Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                            Row {
-                                Text("$k. Episode $k", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                Text("${38 + k * 3}m", color = Grey, fontSize = 12.sp)
+                if (m.episodes.isEmpty()) {
+                    Text("No episodes available yet.", color = Grey, fontSize = 13.sp)
+                } else {
+                    m.episodes.sortedBy { it.number }.forEach { ep ->
+                        Row(Modifier.fillMaxWidth().clickable { onPlay(false, ep) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(m.color), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${ep.title}", tint = Color.White)
                             }
-                            Text(m.desc, color = Grey, fontSize = 12.sp, maxLines = 2, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
+                            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                                Text("${ep.number}. ${ep.title}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("Season ${ep.season}", color = Grey, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                            }
                         }
                     }
                 }
@@ -1024,7 +1066,7 @@ private val SUB_SIZES = listOf("Small" to 0.8f, "Medium" to 1.1f, "Large" to 1.5
 private val QUALITIES = listOf("Auto" to Int.MAX_VALUE, "1080p" to 1080, "720p" to 720, "480p" to 480)
 
 @Composable
-fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, onExit: () -> Unit) {
+fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, onNext: () -> Unit, onExit: () -> Unit) {
     val ctx = LocalContext.current
     val activity = ctx as ComponentActivity
 
@@ -1042,7 +1084,9 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
         }
     }
 
-    val player = remember(m.id) {
+    val streamUrl = episode?.url ?: m.url
+    val playbackTitle = episode?.title ?: m.title
+    val player = remember(m.id, episode?.id) {
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
         ExoPlayer.Builder(ctx, DefaultRenderersFactory(ctx).setEnableDecoderFallback(true))
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
@@ -1052,16 +1096,16 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
     }
 
     var isPlaying by remember { mutableStateOf(false) }
-    var resolvingStream by remember(m.id) { mutableStateOf(true) }
-    var retryStream by remember(m.id) { mutableIntStateOf(0) }
-    var firstFrameRendered by remember(m.id) { mutableStateOf(false) }
-    var playerError by remember(m.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(m.url, retryStream) {
+    var resolvingStream by remember(m.id, episode?.id) { mutableStateOf(true) }
+    var retryStream by remember(m.id, episode?.id) { mutableIntStateOf(0) }
+    var firstFrameRendered by remember(m.id, episode?.id) { mutableStateOf(false) }
+    var playerError by remember(m.id, episode?.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(streamUrl, retryStream) {
         resolvingStream = true
         playerError = null
         firstFrameRendered = false
         try {
-            val (resolvedUrl, headers) = resolvePlayMaxStream(m.url)
+            val (resolvedUrl, headers) = resolvePlayMaxStream(streamUrl)
             val http = DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
                 .setDefaultRequestProperties(headers)
@@ -1074,7 +1118,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
             player.playWhenReady = true
         } catch (e: Exception) {
             playerError = e.message ?: "Unable to resolve video URL"
-            Log.e("PLAY_MAX_PLAYER", "Stream resolution failed for ${m.title}: ${m.url}", e)
+            Log.e("PLAY_MAX_PLAYER", "Stream resolution failed for $playbackTitle: $streamUrl", e)
         } finally {
             resolvingStream = false
         }
@@ -1119,7 +1163,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                     .joinToString(" • ")
                 playerError = listOf(error.errorCodeName, details.ifBlank { error.message ?: "Unknown source error" })
                     .filter { it.isNotBlank() }.joinToString(": ")
-                Log.e("PLAY_MAX_PLAYER", "Playback failed for movieId=${m.id}, title=${m.title}, code=${error.errorCodeName}, uri=${m.url.substringBefore('?')}", error)
+                Log.e("PLAY_MAX_PLAYER", "Playback failed for movieId=${m.id}, title=$playbackTitle, code=${error.errorCodeName}, uri=${streamUrl.substringBefore('?')}", error)
                 firstFrameRendered = false
                 showCtl = true
             }
@@ -1281,7 +1325,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                    Text(m.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(playbackTitle, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(if (trailer) "Trailer" else m.genre, color = Color(0xFFBBBBBB), fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
                     Icon(Icons.Filled.Cast, contentDescription = "Cast", tint = Color.White)
                 }
