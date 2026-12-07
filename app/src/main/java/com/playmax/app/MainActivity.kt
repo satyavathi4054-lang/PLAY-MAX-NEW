@@ -367,7 +367,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         var pending = seriesDocs.size
                         seriesDocs.forEach { doc ->
-                            doc.reference.collection("episodes").orderBy("number").get()
+                            doc.reference.collection("episodes").get()
                                 .addOnSuccessListener { epSnapshot ->
                                     val episodes = epSnapshot.documents.mapNotNull { ep ->
                                         val url = ep.getString("url")?.trim()
