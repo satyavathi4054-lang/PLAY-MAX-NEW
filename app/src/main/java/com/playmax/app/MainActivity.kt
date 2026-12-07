@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
+import android.media.AudioManager
 import android.util.Log
 import java.net.URL
 import java.net.HttpURLConnection
@@ -29,6 +30,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1143,6 +1145,10 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     var seekValue by remember { mutableStateOf(0f) }
     var dtap by remember { mutableIntStateOf(0) }
     var dtapTick by remember { mutableIntStateOf(0) }
+    var adjustmentLabel by remember { mutableStateOf("") }
+    var adjustmentValue by remember { mutableIntStateOf(0) }
+    var adjustmentTick by remember { mutableIntStateOf(0) }
+    val audioManager = remember(ctx) { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -1206,6 +1212,12 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         if (dtapTick > 0) {
             delay(500)
             dtap = 0
+        }
+    }
+    LaunchedEffect(adjustmentTick) {
+        if (adjustmentTick > 0) {
+            delay(900)
+            adjustmentLabel = ""
         }
     }
 
@@ -1305,6 +1317,55 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     firstFrameRendered = false
                     retryStream++
                 }
+            }
+        }
+
+        // Swipe up/down on left side for brightness, right side for volume.
+        Box(
+            Modifier.fillMaxSize().pointerInput(locked, panel, screenSizePanel) {
+                var side = 0
+                detectVerticalDragGestures(
+                    onDragStart = { point ->
+                        side = if (point.x < size.width / 2f) -1 else 1
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        if (!locked && !panel && !screenSizePanel) {
+                            change.consume()
+                            val step = (-dragAmount / size.height.toFloat()).coerceIn(-0.08f, 0.08f)
+                            if (side < 0) {
+                                val attrs = activity.window.attributes
+                                val current = if (attrs.screenBrightness < 0f) 0.5f else attrs.screenBrightness
+                                val next = (current + step * 2.2f).coerceIn(0.02f, 1f)
+                                attrs.screenBrightness = next
+                                activity.window.attributes = attrs
+                                adjustmentLabel = "Brightness"
+                                adjustmentValue = (next * 100).toInt()
+                            } else {
+                                val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                val next = (currentVolume + (step * maxVolume * 2.2f)).toInt().coerceIn(0, maxVolume)
+                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
+                                adjustmentLabel = "Volume"
+                                adjustmentValue = (next * 100f / maxVolume).toInt()
+                            }
+                            adjustmentTick++
+                            showCtl = true
+                        }
+                    }
+                )
+            }
+        )
+        if (adjustmentLabel.isNotEmpty()) {
+            Column(
+                Modifier.align(if (adjustmentLabel == "Brightness") Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(horizontal = 28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xCC181818))
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(adjustmentLabel, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("$adjustmentValue%", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
         }
 
