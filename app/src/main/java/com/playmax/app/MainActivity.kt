@@ -993,18 +993,53 @@ fun DetailScreen(
             }
 
             if (m.series) {
-                SubHeading("Episodes")
-                if (m.episodes.isEmpty()) {
+                val orderedEpisodes = m.episodes.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
+                val seasons = orderedEpisodes.map { it.season }.distinct().sorted()
+                var selectedSeason by rememberSaveable(m.id) {
+                    mutableIntStateOf(seasons.firstOrNull() ?: 1)
+                }
+                SubHeading("Seasons")
+                if (seasons.isEmpty()) {
                     Text("No episodes available yet.", color = Grey, fontSize = 13.sp)
                 } else {
-                    m.episodes.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number }).forEach { ep ->
-                        Row(Modifier.fillMaxWidth().clickable { onPlay(false, ep) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(m.color), contentAlignment = Alignment.Center) {
+                    // Season selectors stay side by side; tapping one reveals its
+                    // episodes vertically below, inside this same series details page.
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        seasons.forEach { season ->
+                            val selected = selectedSeason == season
+                            Box(
+                                Modifier.clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) Red else Color(0xFF242424))
+                                    .border(1.dp, if (selected) Red else Color(0xFF444444), RoundedCornerShape(8.dp))
+                                    .clickable { selectedSeason = season }
+                                    .padding(horizontal = 20.dp, vertical = 11.dp)
+                            ) {
+                                Text(
+                                    "Season $season",
+                                    color = Color.White,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                    orderedEpisodes.filter { it.season == selectedSeason }.forEach { ep ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onPlay(false, ep) }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(m.color),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${ep.title}", tint = Color.White)
                             }
                             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                                Text("${ep.number}. ${ep.title}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text("Season ${ep.season}", color = Grey, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                                Text("Episode ${ep.number}: ${ep.title}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("Season $selectedSeason", color = Grey, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                             }
                         }
                     }
