@@ -356,9 +356,11 @@ class MainActivity : ComponentActivity() {
                     val docs = snapshot.documents
                     MOVIES = docs.mapIndexedNotNull { index, doc -> doc.toPlayMaxMovie(index) }
                     catalogueError = if (MOVIES.isEmpty()) "No movies found in Firebase collection: content" else null
+                    // Use the same series detection rule as the catalogue mapper so
+                    // values such as "web-series" and "tv series" are not skipped.
                     val seriesDocs = docs.filter { doc ->
                         val type = doc.getString("type").orEmpty()
-                        doc.getBoolean("series") == true || type.equals("series", true) || type.equals("webseries", true)
+                        doc.getBoolean("series") == true || type.contains("series", ignoreCase = true)
                     }
                     if (seriesDocs.isEmpty()) {
                         catalogueLoading = false
@@ -368,15 +370,21 @@ class MainActivity : ComponentActivity() {
                             doc.reference.collection("episodes").orderBy("number").get()
                                 .addOnSuccessListener { epSnapshot ->
                                     val episodes = epSnapshot.documents.mapNotNull { ep ->
-                                        val url = ep.getString("url").orEmpty().trim()
+                                        val url = ep.getString("url")?.trim()
+                                            ?: ep.getString("videoUrl")?.trim()
+                                            ?: ep.getString("video_url")?.trim()
+                                            ?: ep.getString("streamUrl")?.trim()
+                                            ?: ep.getString("stream_url")?.trim()
+                                            ?: ""
                                         if (url.isBlank()) null else Episode(
                                             id = ep.id,
-                                            number = (ep.getLong("number") ?: 1L).toInt(),
-                                            title = ep.getString("title")?.takeIf { it.isNotBlank() } ?: "Episode ${ep.getLong("number") ?: 1L}",
+                                            number = (ep.getLong("number") ?: ep.getLong("episodeNumber") ?: ep.getLong("episode") ?: 1L).toInt(),
+                                            title = ep.getString("title")?.takeIf { it.isNotBlank() }
+                                                ?: "Episode ${ep.getLong("number") ?: ep.getLong("episodeNumber") ?: 1L}",
                                             url = url,
-                                            season = (ep.getLong("season") ?: (doc.getLong("season") ?: 1L)).toInt()
+                                            season = (ep.getLong("season") ?: ep.getLong("seasonNumber") ?: (doc.getLong("season") ?: 1L)).toInt()
                                         )
-                                    }
+                                    }.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
                                     MOVIES = MOVIES.map { movie -> if (movie.firestoreId == doc.id) movie.copy(episodes = episodes) else movie }
                                 }
                                 .addOnCompleteListener {
@@ -483,10 +491,16 @@ fun App() {
                 store = store,
                 onNext = {
                     val current = movieById(req.id)
-                    val nextIndex = current.episodes.indexOfFirst { it.id == req.episode?.id } + 1
-                    playReq = if (req.episode != null && nextIndex in current.episodes.indices) {
-                        PlayReq(req.id, false, current.episodes[nextIndex])
-                    } else PlayReq((req.id + 1) % MOVIES.size)
+                    val orderedEpisodes = current.episodes.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
+                    val currentIndex = orderedEpisodes.indexOfFirst { it.id == req.episode?.id }
+                    val nextIndex = currentIndex + 1
+                    if (req.episode != null && nextIndex in orderedEpisodes.indices) {
+                        playReq = PlayReq(req.id, false, orderedEpisodes[nextIndex])
+                    } else if (req.episode != null) {
+                        toast("No next episode available")
+                    } else {
+                        toast("Next movie is not available here")
+                    }
                 },
                 onExit = { playReq = null }
             )
@@ -983,7 +997,7 @@ fun DetailScreen(
                 if (m.episodes.isEmpty()) {
                     Text("No episodes available yet.", color = Grey, fontSize = 13.sp)
                 } else {
-                    m.episodes.sortedBy { it.number }.forEach { ep ->
+                    m.episodes.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number }).forEach { ep ->
                         Row(Modifier.fillMaxWidth().clickable { onPlay(false, ep) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(m.color), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${ep.title}", tint = Color.White)
