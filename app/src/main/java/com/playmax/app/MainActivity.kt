@@ -137,6 +137,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.SubtitleView
 import coil.compose.AsyncImage
 import com.google.firebase.firestore.DocumentSnapshot
@@ -1084,6 +1085,8 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
     var showCtl by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(false) }
+    var screenSizePanel by remember { mutableStateOf(false) }
+    var screenSizeMode by rememberSaveable(m.id) { mutableIntStateOf(0) }
     var touch by remember { mutableIntStateOf(0) }
     var speedIdx by remember { mutableIntStateOf(0) }
     var subSizeIdx by remember { mutableIntStateOf(1) }
@@ -1160,20 +1163,20 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
     }
 
     BackHandler {
-        if (panel) panel = false else onExit()
+        if (screenSizePanel) screenSizePanel = false else if (panel) panel = false else onExit()
     }
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black).pointerInput(locked, panel) {
+        Modifier.fillMaxSize().background(Color.Black).pointerInput(locked, panel, screenSizePanel) {
             detectTapGestures(
                 onTap = {
-                    if (!panel) {
+                    if (!panel && !screenSizePanel) {
                         showCtl = !showCtl
                         touch++
                     }
                 },
                 onDoubleTap = { offset ->
-                    if (!locked && !panel) {
+                    if (!locked && !panel && !screenSizePanel) {
                         val left = offset.x < size.width / 2f
                         if (left) player.seekBack() else player.seekForward()
                         dtap = if (left) -1 else 1
@@ -1192,6 +1195,12 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                 }
             },
             update = { v ->
+                v.resizeMode = when (screenSizeMode) {
+                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    2 -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
                 v.subtitleView?.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second)
             }
         )
@@ -1297,8 +1306,10 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                             player.setPlaybackSpeed(SPEEDS[speedIdx])
                             touch++
                         }
-                        Spacer(Modifier.width(36.dp))
-                        PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true }
+                        Spacer(Modifier.width(28.dp))
+                        PlayerAction(Icons.Filled.AspectRatio, "Screen Size") { screenSizePanel = !screenSizePanel; panel = false; touch++ }
+                        Spacer(Modifier.width(28.dp))
+                        PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true; screenSizePanel = false }
                         Spacer(Modifier.width(36.dp))
                         PlayerAction(Icons.Filled.SkipNext, "Next Ep.") { onNext() }
                     }
@@ -1326,6 +1337,33 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                 Icon(Icons.Filled.LockOpen, contentDescription = null, tint = Color.White)
                 Spacer(Modifier.width(8.dp))
                 Text("Tap to unlock", color = Color.White, fontSize = 14.sp)
+            }
+        }
+
+        if (screenSizePanel) {
+            Column(
+                Modifier.align(Alignment.CenterEnd).padding(end = 24.dp)
+                    .width(220.dp).clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xF0181818)).border(1.dp, Color(0xFF444444), RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Screen Size", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+                listOf("Fit (Auto)", "Fill", "Zoom", "Stretch").forEachIndexed { index, label ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(if (screenSizeMode == index) Red else Color(0xFF292929))
+                            .clickable {
+                                screenSizeMode = index
+                                screenSizePanel = false
+                                touch++
+                            }.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(label, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        if (screenSizeMode == index) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.White)
+                    }
+                }
             }
         }
 
