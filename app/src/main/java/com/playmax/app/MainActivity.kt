@@ -1022,44 +1022,64 @@ fun PersonItem(p: Person) {
 // ---------------------------------------------------------------- player
 
 
-// StreamTG /dl pages are HTML wrappers. Extract the direct media URL from page-data.
+// Resolve wrapper pages, but never consume an entire direct video while inspecting it.
 private suspend fun resolvePlayMaxStream(source: String): Pair<String, Map<String, String>> =
     withContext(Dispatchers.IO) {
-        require(source.startsWith("https://", true) || source.startsWith("http://", true)) {
-            "Invalid video URL"
+        val trimmed = source.trim()
+        require(trimmed.startsWith("https://", true) || trimmed.startsWith("http://", true)) {
+            "Invalid video URL: enter a full http:// or https:// link"
         }
-        val connection = (URL(source).openConnection() as HttpURLConnection).apply {
+        val parsed = URL(trimmed)
+        val userAgent = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
+        val connection = (parsed.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             instanceFollowRedirects = true
             connectTimeout = 15000
             readTimeout = 20000
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
-            setRequestProperty("Accept", "text/html,application/xhtml+xml,application/json,*/*")
-            setRequestProperty("Referer", URL(source).protocol + "://" + URL(source).host + "/")
+            setRequestProperty("User-Agent", userAgent)
+            setRequestProperty("Accept", "video/*,application/vnd.apple.mpegurl,application/dash+xml,application/octet-stream,text/html,application/json,*/*")
+            setRequestProperty("Range", "bytes=0-65535")
+            setRequestProperty("Referer", parsed.protocol + "://" + parsed.host + "/")
         }
         try {
             val status = connection.responseCode
-            require(status in 200..299) { "Stream page HTTP $status" }
-            val type = connection.contentType.orEmpty()
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val isMedia = type.startsWith("video/") || type.contains("mpegurl") ||
-                source.substringBefore('?').matches(Regex("(?i).+\\.(mp4|m3u8|mpd|mkv|webm|mov|ts)$"))
-            if (isMedia) {
-                source to mapOf("User-Agent" to "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
-            } else {
-                val pageData = Regex("(?is)<script[^>]*id=[\"']page-data[\"'][^>]*>(.*?)</script>")
-                    .find(body)?.groupValues?.get(1)
-                    ?: throw IllegalStateException("StreamTG page-data was not found; response type: $type")
-                val json = JSONObject(pageData.trim())
-                val raw = json.optString("downloadUrl").takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("StreamTG page has no downloadUrl")
-                val direct = URL(URL(source), raw).toString()
-                val headers = mapOf(
-                    "User-Agent" to "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
-                    "Referer" to source
-                )
-                direct to headers
+            require(status in 200..299) { "Video link HTTP $status" }
+            val type = connection.contentType.orEmpty().substringBefore(';').trim().lowercase(Locale.ROOT)
+            val path = runCatching { URL(connection.url.toString()).path }.getOrDefault(parsed.path).lowercase(Locale.ROOT)
+            val disposition = connection.getHeaderField("Content-Disposition").orEmpty().lowercase(Locale.ROOT)
+            val isMediaType = type.startsWith("video/") || type.startsWith("audio/") ||
+                type.contains("mpegurl") || type.contains("dash+xml") ||
+                type == "application/octet-stream" && Regex("""\\.(mp4|m4v|mkv|webm|mov|ts|m3u8|mpd)(?:$|\\?)""").containsMatchIn(disposition)
+            val isMediaPath = Regex("""\\.(mp4|m4v|mkv|webm|mov|ts|m3u8|mpd)$""").containsMatchIn(path)
+            if (isMediaType || isMediaPath) {
+                return@withContext connection.url.toString() to mapOf("User-Agent" to userAgent)
             }
+
+            // Read only a small prefix to identify an HTML wrapper; never buffer the full media file.
+            val prefix = connection.inputStream.use { input ->
+                val buffer = ByteArray(65536)
+                val count = input.read(buffer)
+                if (count <= 0) "" else String(buffer, 0, count, Charsets.UTF_8)
+            }
+            val looksLikeHtml = type.contains("text/html") || prefix.trimStart().startsWith("<") &&
+                (prefix.contains("<html", true) || prefix.contains("<!doctype", true) || prefix.contains("page-data", true))
+            if (!looksLikeHtml) {
+                val looksLikePlaylist = prefix.trimStart().startsWith("#EXTM3U") ||
+                    prefix.contains("<MPD", true) || prefix.contains("ftyp")
+                if (looksLikePlaylist || type == "application/octet-stream" || type.isBlank()) {
+                    return@withContext connection.url.toString() to mapOf("User-Agent" to userAgent)
+                }
+                throw IllegalStateException("Unsupported link response type: ${type.ifBlank { "unknown" }}")
+            }
+
+            val pageData = Regex("(?is)<script[^>]*id=[\\\"']page-data[\\\"'][^>]*>(.*?)</script>")
+                .find(prefix)?.groupValues?.get(1)
+                ?: throw IllegalStateException("This page is not a supported video link (StreamTG page-data not found)")
+            val json = JSONObject(pageData.trim())
+            val raw = json.optString("downloadUrl").takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Video page has no downloadUrl")
+            val direct = URL(connection.url, raw).toString()
+            direct to mapOf("User-Agent" to userAgent, "Referer" to connection.url.toString())
         } finally {
             connection.disconnect()
         }
