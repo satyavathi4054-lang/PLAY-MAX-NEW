@@ -1125,7 +1125,8 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     val player = remember(m.id, episode?.id) {
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
         ExoPlayer.Builder(ctx, DefaultRenderersFactory(ctx)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)\n            .setEnableDecoderFallback(true))
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            .setEnableDecoderFallback(true))
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
