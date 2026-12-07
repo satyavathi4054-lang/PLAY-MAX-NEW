@@ -6,6 +6,7 @@ on:
     branches: [ main ]
     paths:
       - 'PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip'
+      - 'app/src/main/java/com/playmax/app/MainActivity.kt'
       - '.github/workflows/build-user-apk.yml'
 
 permissions:
