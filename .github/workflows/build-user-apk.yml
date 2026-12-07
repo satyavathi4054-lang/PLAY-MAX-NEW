@@ -52,6 +52,9 @@ jobs:
           # Media3 1.11.1 AAR metadata requires compileSdk 36.
           sed -i 's/compileSdk 35/compileSdk 36/' "$PROJECT/app/build.gradle"
           grep -q 'compileSdk 36' "$PROJECT/app/build.gradle"
+          # FFmpeg decoder 1.11.1+2 requires Android API 26; retain the selected Android 8.0+ support.
+          sed -i -E 's/minSdk([[:space:]]*)24/minSdk\\1 26/g; s/minSdkVersion([[:space:]]*)24/minSdkVersion\\1 26/g' "$PROJECT/app/build.gradle"
+          grep -Eq 'minSdk(Version)?[[:space:]]+26' "$PROJECT/app/build.gradle"
 
       - name: Use latest repository MainActivity in Android project
         run: |
