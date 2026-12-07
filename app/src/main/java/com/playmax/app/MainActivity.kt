@@ -1254,7 +1254,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             android.graphics.Color.WHITE,
                             android.graphics.Color.TRANSPARENT,
                             android.graphics.Color.TRANSPARENT,
-                            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                            CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
                             android.graphics.Color.BLACK,
                             null
                         )
@@ -1273,9 +1273,11 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     } else 0f
                     // Raise captions clearly above the lower edge while keeping them within
                     // the visible picture. Recalculate the safe inset for each screen-size mode.
-                    val captionLift = (viewH * 0.14f).coerceAtLeast(42f)
-                    setBottomPaddingFraction(((topBottomInset + captionLift) / viewH).coerceIn(0.12f, 0.45f))
-                    setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second)
+                    // Keep subtitles comfortably above the bottom controls and edge.
+                    // Use a larger safe-zone so captions remain readable on phone screens.
+                    val captionLift = (viewH * 0.23f).coerceAtLeast(72f)
+                    setBottomPaddingFraction(((topBottomInset + captionLift) / viewH).coerceIn(0.22f, 0.48f))
+                    setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second * 1.12f)
                 }
             }
         )
