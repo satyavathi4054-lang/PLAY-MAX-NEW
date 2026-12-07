@@ -524,7 +524,8 @@ fun Poster(m: Movie, modifier: Modifier, onClick: () -> Unit) {
         Text("P", color = Red, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.padding(start = 7.dp, top = 4.dp))
         Text(
             m.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 14.sp,
-            modifier = Modifier.align(Alignment.BottomStart).padding(7.dp)
+            maxLines = 2,
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp)
         )
     }
 }
@@ -552,8 +553,8 @@ fun Shelf(title: String, list: List<Movie>, onOpen: (Int) -> Unit) {
     if (list.isEmpty()) return
     Column {
         SectionTitle(title)
-        LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(list) { m -> Poster(m, Modifier.width(108.dp).height(160.dp)) { onOpen(m.id) } }
+        LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(list) { m -> Poster(m, Modifier.width(116.dp).height(172.dp)) { onOpen(m.id) } }
         }
     }
 }
@@ -590,7 +591,7 @@ fun HomeScreen(
 
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            Column(Modifier.padding(horizontal = 14.dp).padding(top = 14.dp, bottom = 12.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp).padding(top = 38.dp, bottom = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { Logo(30.dp) }
                     Icon(Icons.Filled.Cast, contentDescription = "Cast", tint = Color.White)
@@ -628,7 +629,7 @@ fun HomeScreen(
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 70.dp, start = 24.dp, end = 24.dp)
                 )
                 Column(Modifier.align(Alignment.BottomCenter).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${hero.genre} • Drama • ${hero.year}", color = Color(0xFFDDDDDD), fontSize = 12.sp)
+                    Text(listOf(hero.genre, hero.year).filter { it.isNotBlank() }.distinct().joinToString(" • "), color = Color(0xFFDDDDDD), fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FilledButton("Play", Icons.Filled.PlayArrow, Color.White, Color.Black, Modifier.weight(1f)) { onPlay(hero.id) }
