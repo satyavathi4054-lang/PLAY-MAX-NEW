@@ -1456,12 +1456,17 @@ private fun ExoPlayer.pick(group: Tracks.Group, index: Int) {
         .build()
 }
 
-private fun langName(f: Format): String =
-    f.label
-        ?: f.language?.takeIf { it != "und" }?.let {
-            Locale.forLanguageTag(it).displayLanguage.replaceFirstChar { c -> c.uppercase() }
-        }
-        ?: "Track"
+private fun langName(f: Format): String {
+    // Prefer the actual language metadata; container/encoder labels often contain uploader names.
+    val code = f.language?.takeIf { it.isNotBlank() && !it.equals("und", true) }
+    val fromCode = code?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH) }
+        ?.takeIf { it.isNotBlank() && !it.equals("und", true) }
+    if (fromCode != null) return fromCode.replaceFirstChar { it.uppercase() }
+
+    val raw = f.label.orEmpty()
+    val known = listOf("Tamil", "Telugu", "English", "Hindi", "Malayalam", "Kannada")
+    return known.firstOrNull { raw.contains(it, ignoreCase = true) } ?: "Unknown"
+}
 
 private fun audioLabel(f: Format): String {
     val ch = when (f.channelCount) {
