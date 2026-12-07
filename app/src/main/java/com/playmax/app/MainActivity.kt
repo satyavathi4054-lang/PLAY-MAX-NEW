@@ -6,6 +6,11 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
+import android.util.Log
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -127,6 +132,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import coil.compose.AsyncImage
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -163,52 +170,52 @@ data class Movie(
 
 private const val BASE = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/"
 
-val MOVIES = listOf(
-    Movie(
-        0, "Big Buck Bunny", "Animation", "2008", "U/A 7+", 98, "1h 30m",
-        "A giant rabbit takes revenge on three bullies who ruin his peaceful day.",
-        Color(0xFF8E2DE2), BASE + "BigBuckBunny.mp4", false, listOf("Telugu", "Hindi", "English"),
-        Person("Ravi Teja Varma", "Director"),
-        listOf(Person("Arjun Rao", "Buck"), Person("Meera Nair", "Lily"), Person("Kiran Das", "Gimera"), Person("Sana Khan", "Rinky"))
-    ),
-    Movie(
-        1, "Elephants Dream", "Sci-Fi", "2006", "U/A 13+", 94, "4 Episodes",
-        "Two strange characters explore a vast machine world full of surprises.",
-        Color(0xFF1E88E5), BASE + "ElephantsDream.mp4", true, listOf("Hindi", "English"),
-        Person("Anand Kumar", "Director"),
-        listOf(Person("Vikram Sethi", "Proog"), Person("Tara Menon", "Emo"), Person("Rohit Iyer", "Guide"))
-    ),
-    Movie(
-        2, "Sintel", "Fantasy", "2010", "U/A 13+", 89, "1h 18m",
-        "A lonely girl searches the world for her lost dragon friend.",
-        Color(0xFFD81B60), BASE + "Sintel.mp4", false, listOf("Telugu", "English"),
-        Person("Colin Reddy", "Director"),
-        listOf(Person("Divya Prasad", "Sintel"), Person("Naveen Babu", "Shaman"), Person("Lakshmi Rao", "Elder"))
-    ),
-    Movie(
-        3, "Tears of Steel", "Sci-Fi", "2012", "U/A 16+", 91, "4 Episodes",
-        "Warriors and scientists fight robots to save the future.",
-        Color(0xFF00897B), BASE + "TearsOfSteel.mp4", true, listOf("Telugu", "Hindi", "English"),
-        Person("Ian Mohan", "Director"),
-        listOf(Person("Derek Paul", "Thom"), Person("Sergio Raj", "Barley"), Person("Anita Joshi", "Celia"), Person("Vanja Roy", "Captain"))
-    ),
-    Movie(
-        4, "Bigger Blazes", "Action", "2013", "U/A 13+", 87, "4 Episodes",
-        "A fiery action adventure with non-stop thrills.",
-        Color(0xFFF4511E), BASE + "ForBiggerBlazes.mp4", true, listOf("Hindi", "English"),
-        Person("Suresh Menon", "Director"),
-        listOf(Person("Rahul Varma", "Lead"), Person("Priya Shah", "Agent"), Person("Karthik Naidu", "Rival"))
-    ),
-    Movie(
-        5, "Bigger Escapes", "Adventure", "2013", "U/A 13+", 85, "1h 42m",
-        "A daring escape across unknown lands.",
-        Color(0xFF6D4C41), BASE + "ForBiggerEscapes.mp4", false, listOf("Telugu", "Hindi"),
-        Person("Harsha Vardhan", "Director"),
-        listOf(Person("Nikhil Reddy", "Explorer"), Person("Shreya Pillai", "Guide"), Person("Mohan Lal Rao", "Chief"))
-    )
-)
+// The catalogue is loaded from the existing Firebase Firestore collection `content`.
+var MOVIES by mutableStateOf(emptyList<Movie>())
+var catalogueLoading by mutableStateOf(true)
+var catalogueError by mutableStateOf<String?>(null)
 
-private fun movieById(id: Int) = MOVIES.first { it.id == id }
+private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
+    return try {
+    val title = getString("title") ?: getString("name") ?: return null
+    val stream = getString("stream_url") ?: getString("url") ?: getString("video_url") ?: ""
+    val languageValues = (get("audio_languages") ?: get("langs") ?: get("languages")) as? List<*> ?: emptyList<Any>()
+    val langs = languageValues.mapNotNull { it?.toString()?.takeIf(String::isNotBlank) }
+    val directorMap = get("director") as? Map<*, *>
+    val director = if (directorMap != null) Person(
+        directorMap["name"]?.toString() ?: "Director",
+        directorMap["role"]?.toString() ?: "Director",
+        directorMap["photo"]?.toString() ?: ""
+    ) else Person(getString("director") ?: "Director", "Director")
+    val cast = (get("cast") as? List<*>)?.mapNotNull { item ->
+        val person = item as? Map<*, *> ?: return@mapNotNull null
+        Person(person["name"]?.toString() ?: return@mapNotNull null,
+            person["role"]?.toString() ?: "Cast",
+            person["photo"]?.toString() ?: "")
+    } ?: emptyList()
+    val palette = listOf(Color(0xFF8E2DE2), Color(0xFF1E88E5), Color(0xFFD81B60), Color(0xFF00897B), Color(0xFFF4511E), Color(0xFF6D4C41))
+    Movie(
+        id = index,
+        title = title,
+        genre = getString("genre") ?: getString("category") ?: "Drama",
+        year = getString("year") ?: "",
+        rating = getString("rating") ?: "U/A",
+        match = (getLong("match")?.toInt() ?: 90).coerceIn(0, 100),
+        length = getString("length") ?: getString("duration") ?: "",
+        desc = getString("description") ?: getString("desc") ?: "",
+        color = palette[index % palette.size],
+        url = stream,
+        series = getBoolean("series") ?: (getString("type")?.contains("series", true) == true),
+        langs = langs,
+        director = director,
+        cast = cast,
+        poster = getString("poster") ?: getString("poster_url") ?: getString("thumbnail") ?: ""
+    )
+} catch (_: Exception) { null }
+}
+
+private fun movieById(id: Int): Movie = MOVIES.firstOrNull { it.id == id }
+    ?: error("Requested Firebase movie index $id is not available.")
 
 private fun matchesChip(m: Movie, chip: Int): Boolean = when (chip) {
     1 -> !m.series
@@ -240,8 +247,49 @@ class Store(ctx: Context) {
 // ---------------------------------------------------------------- activity
 
 class MainActivity : ComponentActivity() {
+
+    // If the app crashes, the error is saved and shown on screen the next time it opens.
+    private fun showCrash(trace: String) {
+        val tv = TextView(this).apply {
+            text = trace
+            setTextIsSelectable(true)
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 11f
+            setPadding(24, 24, 24, 24)
+        }
+        val btn = Button(this).apply {
+            text = "Clear error and open app"
+            setOnClickListener {
+                getSharedPreferences("crash", MODE_PRIVATE).edit().clear().apply()
+                recreate()
+            }
+        }
+        val scroll = ScrollView(this).apply { addView(tv) }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(android.graphics.Color.BLACK)
+            addView(btn)
+            addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        setContentView(col)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crashPrefs = getSharedPreferences("crash", MODE_PRIVATE)
+        val last = crashPrefs.getString("trace", null)
+        if (last != null) {
+            showCrash(last)
+            return
+        }
+        val old = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                crashPrefs.edit().putString("trace", Log.getStackTraceString(e).take(7000)).commit()
+            } catch (_: Throwable) {
+            }
+            old?.uncaughtException(t, e)
+        }
         WindowCompat.setDecorFitsSystemWindows(window, true)
         setContent {
             MaterialTheme(
@@ -249,6 +297,24 @@ class MainActivity : ComponentActivity() {
             ) {
                 Root()
             }
+        }
+        // Load the real catalogue from the existing Firebase project after the UI is attached.
+        try {
+            FirebaseFirestore.getInstance().collection("content").get()
+                .addOnSuccessListener { snapshot ->
+                    MOVIES = snapshot.documents.mapIndexedNotNull { index, doc -> doc.toPlayMaxMovie(index) }
+                    catalogueLoading = false
+                    catalogueError = if (MOVIES.isEmpty()) "No movies found in Firebase collection: content" else null
+                }
+                .addOnFailureListener { error ->
+                    catalogueLoading = false
+                    catalogueError = error.localizedMessage ?: "Could not load movies from Firebase"
+                    Toast.makeText(this, catalogueError, Toast.LENGTH_LONG).show()
+                }
+        } catch (error: Exception) {
+            catalogueLoading = false
+            catalogueError = error.localizedMessage ?: "Firebase initialization failed"
+            Toast.makeText(this, catalogueError, Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -258,6 +324,19 @@ private data class PlayReq(val id: Int, val trailer: Boolean = false)
 @Composable
 fun Root() {
     var splash by remember { mutableStateOf(true) }
+    if (catalogueLoading) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Logo(48.dp)
+                Spacer(Modifier.height(16.dp))
+                Text("Loading movies...", color = Color.White)
+            }
+        }
+    } else if (MOVIES.isEmpty()) {
+        Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), contentAlignment = Alignment.Center) {
+            Text(catalogueError ?: "No movies available in Firebase", color = Color.White, textAlign = TextAlign.Center)
+        }
+    } else {
     LaunchedEffect(Unit) {
         delay(1700)
         splash = false
@@ -270,6 +349,7 @@ fun Root() {
         } else {
             App()
         }
+    }
     }
 }
 
@@ -470,9 +550,11 @@ fun SectionTitle(text: String) {
 @Composable
 fun Shelf(title: String, list: List<Movie>, onOpen: (Int) -> Unit) {
     if (list.isEmpty()) return
-    SectionTitle(title)
-    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(list) { m -> Poster(m, Modifier.width(108.dp).height(160.dp)) { onOpen(m.id) } }
+    Column {
+        SectionTitle(title)
+        LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(list) { m -> Poster(m, Modifier.width(108.dp).height(160.dp)) { onOpen(m.id) } }
+        }
     }
 }
 
@@ -503,7 +585,7 @@ fun HomeScreen(
 ) {
     val chips = listOf("All", "Movies", "Series", "Telugu", "Hindi")
     val shown = MOVIES.filter { matchesChip(it, chip) }
-    val hero = if (chip == 2) movieById(3) else movieById(0)
+    val hero = if (chip == 2) shown.firstOrNull { it.series } ?: shown.firstOrNull() ?: MOVIES.first() else shown.firstOrNull() ?: MOVIES.first()
     val continueList = shown.filter { store.pos(it.id) > 5_000 && store.dur(it.id) > 0 }
 
     LazyColumn(Modifier.fillMaxSize()) {
@@ -559,8 +641,8 @@ fun HomeScreen(
             }
         }
         if (continueList.isNotEmpty()) {
+            item { SectionTitle("Continue watching") }
             item {
-                SectionTitle("Continue watching")
                 LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(continueList) { m ->
                         val frac = (store.pos(m.id).toFloat() / store.dur(m.id)).coerceIn(0f, 1f)
@@ -585,8 +667,8 @@ fun HomeScreen(
         }
         item { Shelf("Trending now", shown, onOpen) }
         item {
-            val top = listOf(3, 0, 2, 1, 4).map { movieById(it) }.filter { matchesChip(it, chip) }
-            if (top.isNotEmpty()) {
+            val top = shown.take(5)
+            if (top.isNotEmpty()) Column {
                 SectionTitle("Top 10 in India today")
                 LazyRow(contentPadding = PaddingValues(horizontal = 14.dp)) {
                     items(top.size) { k ->
@@ -669,7 +751,8 @@ fun SearchScreen(onOpen: (Int) -> Unit) {
 
 @Composable
 fun NewHotScreen(reminders: List<Int>, onOpen: (Int) -> Unit, onRemind: (Int) -> Unit) {
-    val items = listOf(3 to "Friday", 4 to "Saturday", 2 to "next week", 5 to "Dec 25")
+    val dates = listOf("Friday", "Saturday", "next week", "Dec 25")
+    val items = MOVIES.take(4).mapIndexed { index, movie -> movie.id to dates[index] }
     LazyColumn(Modifier.fillMaxSize()) {
         item { Text("New & Hot", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(14.dp)) }
         items(items) { (id, date) ->
