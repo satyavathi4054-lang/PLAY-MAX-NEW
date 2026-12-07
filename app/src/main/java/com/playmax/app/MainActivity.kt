@@ -1241,8 +1241,8 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             },
             update = { v ->
                 v.resizeMode = when (screenSizeMode) {
-                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    2 -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }
@@ -1271,8 +1271,10 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     val topBottomInset = if (fitHasTopBottomBars) {
                         ((viewH - (viewW / videoAspect)) / 2f).coerceAtLeast(0f)
                     } else 0f
-                    val captionLift = (viewH * 0.055f).coerceAtLeast(18f)
-                    setBottomPaddingFraction(((topBottomInset + captionLift) / viewH).coerceIn(0.04f, 0.45f))
+                    // Raise captions clearly above the lower edge while keeping them within
+                    // the visible picture. Recalculate the safe inset for each screen-size mode.
+                    val captionLift = (viewH * 0.14f).coerceAtLeast(42f)
+                    setBottomPaddingFraction(((topBottomInset + captionLift) / viewH).coerceIn(0.12f, 0.45f))
                     setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second)
                 }
             }
