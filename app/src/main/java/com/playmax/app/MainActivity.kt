@@ -138,6 +138,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import coil.compose.AsyncImage
 import com.google.firebase.firestore.DocumentSnapshot
@@ -1201,7 +1202,22 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                     3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }
-                v.subtitleView?.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second)
+                v.subtitleView?.apply {
+                    // Clean subtitle overlay: transparent box, readable outlined text, raised from bottom.
+                    setApplyEmbeddedStyles(false)
+                    setStyle(
+                        CaptionStyleCompat(
+                            android.graphics.Color.WHITE,
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                            android.graphics.Color.BLACK,
+                            null
+                        )
+                    )
+                    setBottomPaddingFraction(0.16f)
+                    setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second)
+                }
             }
         )
         // Keep the movie poster visible until ExoPlayer renders the first video frame.
