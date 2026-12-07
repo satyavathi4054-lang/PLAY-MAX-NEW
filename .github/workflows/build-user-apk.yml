@@ -56,9 +56,10 @@ jobs:
           # Inspect the actual Gradle declaration and raise it to Android 8.0+.
           grep -RniE 'minSdk|uses-sdk' "$PROJECT" --include='*.gradle' --include='*.gradle.kts' --include='*.properties' --include='AndroidManifest.xml' || true
           find "$PROJECT" -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -print0 | while IFS= read -r -d '' f; do
-            sed -i -E 's/(minSdkVersion|minSdk)([[:space:]]*=[[:space:]]*|[[:space:]]+)24([^0-9]|$)/\126\3/g' "$f"
+            sed -i -E 's/minSdk[[:space:]]+24/minSdk 26/g; s/minSdkVersion[[:space:]]*=[[:space:]]*24/minSdkVersion = 26/g' "$f"
           done
           grep -RniE 'minSdk|uses-sdk' "$PROJECT" --include='*.gradle' --include='*.gradle.kts' --include='*.properties' --include='AndroidManifest.xml' || true
+          grep -qE 'minSdk[[:space:]]+26|minSdkVersion[[:space:]]*=[[:space:]]*26' "$PROJECT/app/build.gradle"
 
       - name: Use latest repository MainActivity in Android project
         run: |
