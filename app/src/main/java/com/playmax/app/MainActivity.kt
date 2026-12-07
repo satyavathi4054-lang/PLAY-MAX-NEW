@@ -1120,14 +1120,18 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     val ctx = LocalContext.current
     val activity = ctx as ComponentActivity
 
-    // Landscape, full screen, screen stays on while playing
+    // Player-only brightness: restore the exact previous window setting on exit.
     DisposableEffect(Unit) {
+        val originalScreenBrightness = activity.window.attributes.screenBrightness
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         val controller = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
         controller.hide(WindowInsetsCompat.Type.systemBars())
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
+            val restoredAttrs = activity.window.attributes
+            restoredAttrs.screenBrightness = originalScreenBrightness
+            activity.window.attributes = restoredAttrs
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             controller.show(WindowInsetsCompat.Type.systemBars())
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
