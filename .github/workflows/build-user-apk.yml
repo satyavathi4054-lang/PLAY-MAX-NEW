@@ -53,8 +53,11 @@ jobs:
           sed -i 's/compileSdk 35/compileSdk 36/' "$PROJECT/app/build.gradle"
           grep -q 'compileSdk 36' "$PROJECT/app/build.gradle"
           # FFmpeg decoder 1.11.1+2 requires Android API 26; retain the selected Android 8.0+ support.
-          sed -i -E 's/(minSdk|minSdkVersion)([[:space:]]*=?[[:space:]]*)24/\\1\\2 26/g' "$PROJECT/app/build.gradle"
-          grep -Eq 'minSdk(Version)?([[:space:]]*=[[:space:]]*|[[:space:]]+)26' "$PROJECT/app/build.gradle"
+          # Raise the app manifest minimum SDK; this project declares minSdk in its manifest.
+          sed -i 's/android:minSdkVersion="24"/android:minSdkVersion="26"/g' "$PROJECT/app/src/main/AndroidManifest.xml"
+          # Also update a literal Gradle minSdk declaration if present.
+          sed -i -E 's/(minSdk|minSdkVersion)([[:space:]]*=[[:space:]]*|[[:space:]]+)24/\\1\\2 26/g' "$PROJECT/app/build.gradle"
+          grep -q 'android:minSdkVersion="26"' "$PROJECT/app/src/main/AndroidManifest.xml"
 
       - name: Use latest repository MainActivity in Android project
         run: |
