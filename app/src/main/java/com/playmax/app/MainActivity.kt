@@ -702,7 +702,7 @@ fun HomeScreen(
         }
         item { Shelf("Trending now", shown, onOpen) }
         item {
-            val top = shown.take(5)
+            val top = shown.take(10)
             if (top.isNotEmpty()) Column {
                 SectionTitle("Top 10 in India today")
                 LazyRow(contentPadding = PaddingValues(horizontal = 14.dp)) {
