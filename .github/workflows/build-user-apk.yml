@@ -41,6 +41,15 @@ jobs:
           test -f extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/settings.gradle
           test -f extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/build.gradle
 
+      - name: Fix Firestore document snapshot type
+        working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
+        run: |
+          FILE=app/src/main/java/com/playmax/app/MainActivity.kt
+          sed -i 's/import com.google.firebase.firestore.QueryDocumentSnapshot/import com.google.firebase.firestore.DocumentSnapshot/' "$FILE"
+          sed -i 's/private fun QueryDocumentSnapshot\.toPlayMaxMovie/private fun DocumentSnapshot.toPlayMaxMovie/' "$FILE"
+          grep -q 'import com.google.firebase.firestore.DocumentSnapshot' "$FILE"
+          grep -q 'private fun DocumentSnapshot.toPlayMaxMovie' "$FILE"
+
       - name: Build debug APK
         working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
         run: gradle --no-daemon :app:assembleDebug
