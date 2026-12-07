@@ -45,12 +45,19 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("extracted/PLAY_MAX_Android_Source/app/src/main/java/com/playmax/movies/Media3PlaybackFacade.kt")
-          s = p.read_text()
-          s = s.replace("set(value) { setRate(value) }", "set(value) { if (value in 0.25f..4f) player.setPlaybackSpeed(value) }")
-          s = s.replace("set(value) { setAudioTrack(value) }", "set(value) { selectTrack(C.TRACK_TYPE_AUDIO, value) }")
-          s = s.replace("set(value) { setSpuTrack(value) }", "set(value) { selectTrack(C.TRACK_TYPE_TEXT, value) }")
-          p.write_text(s)
+          root = Path("extracted/PLAY_MAX_Android_Source")
+          replacements = {
+              "setRate(": "changeRate(",
+              "setAudioTrack(": "changeAudioTrack(",
+              "setSpuTrack(": "changeSpuTrack(",
+          }
+          for p in root.rglob("*.kt"):
+              s = p.read_text()
+              original = s
+              for old, new in replacements.items():
+                  s = s.replace(old, new)
+              if s != original:
+                  p.write_text(s)
           PY
 
       - name: Build debug APK
