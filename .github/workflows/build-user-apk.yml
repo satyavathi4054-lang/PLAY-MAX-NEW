@@ -9,7 +9,7 @@ on:
       - '.github/workflows/build-user-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -38,9 +38,23 @@ jobs:
         run: |
           mkdir -p extracted
           unzip -q PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip -d extracted
-          test -f extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/settings.gradle
-          test -f extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt
-          grep -q 'FirebaseFirestore.getInstance().collection("content")' extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt
+          PROJECT=extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
+          test -f "$PROJECT/settings.gradle"
+          test -f "$PROJECT/app/src/main/java/com/playmax/app/MainActivity.kt"
+          grep -q 'FirebaseFirestore.getInstance().collection("content")' "$PROJECT/app/src/main/java/com/playmax/app/MainActivity.kt"
+          grep -q 'setDefaultUncaughtExceptionHandler' "$PROJECT/app/src/main/java/com/playmax/app/MainActivity.kt"
+
+      - name: Replace repository MainActivity with verified Firebase source
+        run: |
+          mkdir -p app/src/main/java/com/playmax/app
+          cp extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt app/src/main/java/com/playmax/app/MainActivity.kt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/java/com/playmax/app/MainActivity.kt
+          if ! git diff --cached --quiet; then
+            git commit -m "Replace MainActivity with Firebase Firestore source"
+            git push
+          fi
 
       - name: Build debug APK
         working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
