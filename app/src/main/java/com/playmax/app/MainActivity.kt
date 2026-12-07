@@ -415,7 +415,7 @@ fun App() {
                 onOpen = { detailId = it }
             )
 
-            else -> Column(Modifier.fillMaxSize()) {
+            else -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 Box(Modifier.weight(1f)) {
                     when (tab) {
                         0 -> HomeScreen(
