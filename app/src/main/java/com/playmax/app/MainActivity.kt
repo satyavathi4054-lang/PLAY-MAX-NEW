@@ -1033,7 +1033,22 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
             override fun onTracksChanged(t: Tracks) { tracks = t }
             override fun onRenderedFirstFrame() { firstFrameRendered = true }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                playerError = error.message ?: error.errorCodeName
+                val details = generateSequence(error as Throwable?) { it.cause }
+                    .take(6)
+                    .mapNotNull { cause ->
+                        when (cause) {
+                            is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException ->
+                                "HTTP ${cause.responseCode}"
+                            is androidx.media3.datasource.HttpDataSource.InvalidContentTypeException ->
+                                "Unsupported content type: ${cause.contentType}"
+                            else -> cause.message?.takeIf { it.isNotBlank() && it != error.message }
+                        }
+                    }
+                    .distinct()
+                    .joinToString(" • ")
+                playerError = listOf(error.errorCodeName, details.ifBlank { error.message ?: "Unknown source error" })
+                    .filter { it.isNotBlank() }.joinToString(": ")
+                Log.e("PLAY_MAX_PLAYER", "Playback failed for movieId=${m.id}, title=${m.title}, code=${error.errorCodeName}, uri=${m.url.substringBefore('?')}", error)
                 firstFrameRendered = false
                 showCtl = true
             }
