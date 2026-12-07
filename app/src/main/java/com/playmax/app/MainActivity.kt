@@ -1336,7 +1336,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                             touch++
                         }
                         Spacer(Modifier.width(28.dp))
-                        PlayerAction(Icons.Filled.AspectRatio, "Screen Size") { screenSizePanel = !screenSizePanel; panel = false; touch++ }
+                        PlayerAction(Icons.Filled.Movie, "Screen Size") { screenSizePanel = !screenSizePanel; panel = false; touch++ }
                         Spacer(Modifier.width(28.dp))
                         PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true; screenSizePanel = false }
                         Spacer(Modifier.width(36.dp))
