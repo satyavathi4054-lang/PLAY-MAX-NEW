@@ -7,6 +7,11 @@ import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
 import android.util.Log
+import java.net.URL
+import java.net.HttpURLConnection
+import org.json.JSONObject
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -968,6 +973,50 @@ fun PersonItem(p: Person) {
 
 // ---------------------------------------------------------------- player
 
+
+// StreamTG /dl pages are HTML wrappers. Extract the direct media URL from page-data.
+private suspend fun resolvePlayMaxStream(source: String): Pair<String, Map<String, String>> =
+    withContext(Dispatchers.IO) {
+        require(source.startsWith("https://", true) || source.startsWith("http://", true)) {
+            "Invalid video URL"
+        }
+        val connection = (URL(source).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = true
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            setRequestProperty("Accept", "text/html,application/xhtml+xml,application/json,*/*")
+            setRequestProperty("Referer", URL(source).protocol + "://" + URL(source).host + "/")
+        }
+        try {
+            val status = connection.responseCode
+            require(status in 200..299) { "Stream page HTTP $status" }
+            val type = connection.contentType.orEmpty()
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val isMedia = type.startsWith("video/") || type.contains("mpegurl") ||
+                source.substringBefore('?').matches(Regex("(?i).+\\.(mp4|m3u8|mpd|mkv|webm|mov|ts)$"))
+            if (isMedia) {
+                source to mapOf("User-Agent" to "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            } else {
+                val pageData = Regex("(?is)<script[^>]*id=[\"']page-data[\"'][^>]*>(.*?)</script>")
+                    .find(body)?.groupValues?.get(1)
+                    ?: throw IllegalStateException("StreamTG page-data was not found; response type: $type")
+                val json = JSONObject(pageData.trim())
+                val raw = json.optString("downloadUrl").takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("StreamTG page has no downloadUrl")
+                val direct = URL(URL(source), raw).toString()
+                val headers = mapOf(
+                    "User-Agent" to "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
+                    "Referer" to source
+                )
+                direct to headers
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
 private val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
 private val SUB_SIZES = listOf("Small" to 0.8f, "Medium" to 1.1f, "Large" to 1.5f)
 private val QUALITIES = listOf("Auto" to Int.MAX_VALUE, "1080p" to 1080, "720p" to 720, "480p" to 480)
@@ -997,20 +1046,38 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
-            .build().apply {
-                setMediaItem(MediaItem.fromUri(m.url))
-                prepare()
-                if (!trailer) {
-                    val saved = store.pos(m.id)
-                    if (saved > 0) seekTo(saved)
-                }
-                playWhenReady = true
-            }
+            .build()
     }
 
-    var isPlaying by remember { mutableStateOf(true) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var resolvingStream by remember(m.id) { mutableStateOf(true) }
+    var retryStream by remember(m.id) { mutableIntStateOf(0) }
     var firstFrameRendered by remember(m.id) { mutableStateOf(false) }
     var playerError by remember(m.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(m.url, retryStream) {
+        resolvingStream = true
+        playerError = null
+        firstFrameRendered = false
+        try {
+            val (resolvedUrl, headers) = resolvePlayMaxStream(m.url)
+            val http = DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true)
+                .setDefaultRequestProperties(headers)
+            player.setMediaSource(DefaultMediaSourceFactory(http).createMediaSource(MediaItem.fromUri(resolvedUrl)))
+            if (!trailer) {
+                val saved = store.pos(m.id)
+                if (saved > 0) player.seekTo(saved)
+            }
+            player.prepare()
+            player.playWhenReady = true
+        } catch (e: Exception) {
+            playerError = e.message ?: "Unable to resolve video URL"
+            Log.e("PLAY_MAX_PLAYER", "Stream resolution failed for ${m.title}: ${m.url}", e)
+        } finally {
+            resolvingStream = false
+        }
+    }
+
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
@@ -1148,9 +1215,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, store: Store, onNext: () -> Unit, o
                 FilledButton("Retry", Icons.Filled.PlayArrow, Color.White, Color.Black, Modifier.fillMaxWidth()) {
                     playerError = null
                     firstFrameRendered = false
-                    player.seekTo(0)
-                    player.prepare()
-                    player.playWhenReady = true
+                    retryStream++
                 }
             }
         }
