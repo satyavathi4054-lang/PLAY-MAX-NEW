@@ -1439,23 +1439,9 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             null
                         )
                     )
-                    // Keep captions inside the visible video picture as Screen Size changes.
-                    val viewW = v.width.toFloat().coerceAtLeast(1f)
-                    val viewH = v.height.toFloat().coerceAtLeast(1f)
-                    val videoSize = player.videoSize
-                    val videoAspect = if (videoSize.height > 0) {
-                        videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio / videoSize.height.toFloat()
-                    } else 0f
-                    val viewAspect = viewW / viewH
-                    val fitHasTopBottomBars = screenSizeMode == 0 && videoAspect > 0f && videoAspect > viewAspect
-                    val topBottomInset = if (fitHasTopBottomBars) {
-                        ((viewH - (viewW / videoAspect)) / 2f).coerceAtLeast(0f)
-                    } else 0f
-                    // Keep subtitle baseline near the bottom of the picture. The previous
-                    // 23% lift pushed captions toward the centre; use a small stable lift.
-                    // In FIT mode account for the lower letterbox bar (same height as top bar).
-                    val captionLift = (viewH * 0.045f).coerceAtLeast(18f)
-                    setBottomPaddingFraction(((topBottomInset + captionLift) / viewH).coerceIn(0.04f, 0.28f))
+                    // Keep one fixed subtitle baseline in Auto/Fit, Fill, Zoom and Stretch.
+                    // Dynamic letterbox offsets made captions jump toward the centre in Auto.
+                    setBottomPaddingFraction(0.08f)
                     setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second * 1.12f)
                 }
             }
