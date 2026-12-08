@@ -766,10 +766,11 @@ fun HomeScreen(
                             .clip(RoundedCornerShape(8.dp)).background(movie.color)
                             .clickable { onOpen(movie.id) }
                     ) {
-                        if (movie.poster.isNotEmpty()) {
+                        val homeArtwork = movie.homeBannerImage.ifBlank { movie.bannerImage }.ifBlank { movie.poster }
+                        if (homeArtwork.isNotBlank()) {
                             AsyncImage(
-                                model = movie.poster,
-                                contentDescription = movie.title,
+                                model = homeArtwork,
+                                contentDescription = "${movie.title} home banner",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
