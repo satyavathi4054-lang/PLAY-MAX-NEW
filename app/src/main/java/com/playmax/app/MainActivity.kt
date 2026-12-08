@@ -766,7 +766,7 @@ fun HomeScreen(
                             .clip(RoundedCornerShape(8.dp)).background(movie.color)
                             .clickable { onOpen(movie.id) }
                     ) {
-                        val homeArtwork = movie.homeBannerImage.ifBlank { movie.bannerImage }.ifBlank { movie.poster }
+                        val homeArtwork = movie.homeBannerImage
                         if (homeArtwork.isNotBlank()) {
                             AsyncImage(
                                 model = homeArtwork,
@@ -834,7 +834,7 @@ fun HomeScreen(
                                         .clickable { onPlay(m.id) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    val continueImage = m.continueWatchingImage.ifBlank { m.poster }
+                                    val continueImage = m.continueWatchingImage
                                     if (continueImage.isNotBlank()) {
                                         AsyncImage(
                                             model = continueImage,
@@ -871,7 +871,7 @@ fun HomeScreen(
                                         .clickable { onPlayEpisode(m.id, ep) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    val image = ep.poster.ifBlank { m.continueWatchingImage.ifBlank { m.poster } }
+                                    val image = ep.poster.ifBlank { m.continueWatchingImage }
                                     if (image.isNotBlank()) AsyncImage(
                                         model = image,
                                         contentDescription = "${m.title} ${ep.title}",
@@ -1032,7 +1032,7 @@ fun DetailScreen(
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(250.dp).background(m.color)) {
-            val detailArtwork = m.detailsBannerImage.ifBlank { m.bannerImage }.ifBlank { m.poster }
+            val detailArtwork = m.detailsBannerImage
             if (detailArtwork.isNotBlank()) {
                 AsyncImage(model = detailArtwork, contentDescription = "${m.title} banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
@@ -1476,7 +1476,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         )
         // Keep the selected landscape banner visible until ExoPlayer renders the first video frame.
         // Fall back to the episode/movie poster for older catalogue entries without a banner.
-        val playbackPoster = m.playerBannerImage.takeIf { it.isNotBlank() } ?: m.bannerImage.takeIf { it.isNotBlank() } ?: episode?.poster?.takeIf { it.isNotBlank() } ?: m.poster
+        val playbackPoster = m.playerBannerImage
         if (!firstFrameRendered && playbackPoster.isNotBlank()) {
             AsyncImage(
                 model = playbackPoster,
