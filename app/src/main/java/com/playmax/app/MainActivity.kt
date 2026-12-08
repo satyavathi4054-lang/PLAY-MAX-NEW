@@ -1279,7 +1279,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     val streamUrl = if (trailer) m.trailerUrl else (episode?.url ?: m.url)
     val playbackTitle = episode?.title ?: m.title
     val playbackProgressKey = progressKey(m, episode)
-    val player = remember(m.id, episode?.id) {
+    val player = remember(m.id, episode?.id, trailer, streamUrl) {
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
         ExoPlayer.Builder(ctx, DefaultRenderersFactory(ctx)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
@@ -1291,10 +1291,10 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     }
 
     var isPlaying by remember { mutableStateOf(false) }
-    var resolvingStream by remember(m.id, episode?.id) { mutableStateOf(true) }
-    var retryStream by remember(m.id, episode?.id) { mutableIntStateOf(0) }
-    var firstFrameRendered by remember(m.id, episode?.id) { mutableStateOf(false) }
-    var playerError by remember(m.id, episode?.id) { mutableStateOf<String?>(null) }
+    var resolvingStream by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf(true) }
+    var retryStream by remember(m.id, episode?.id, trailer, streamUrl) { mutableIntStateOf(0) }
+    var firstFrameRendered by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf(false) }
+    var playerError by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf<String?>(null) }
     LaunchedEffect(streamUrl, retryStream) {
         resolvingStream = true
         playerError = null
@@ -1444,10 +1444,15 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             factory = { c ->
                 PlayerView(c).apply {
                     useController = false
+                    // TextureView is more reliable when Compose swaps movie/episode players.
+                    useTextureView = true
                     this.player = player
                 }
             },
             update = { v ->
+                // AndroidView may retain its View when Next Episode changes the player.
+                // Always attach the current ExoPlayer instance to the retained PlayerView.
+                if (v.player !== player) v.player = player
                 v.resizeMode = when (screenSizeMode) {
                     1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
