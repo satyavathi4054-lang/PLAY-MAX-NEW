@@ -1042,6 +1042,14 @@ fun DetailScreen(
                                 Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(m.color),
                                 contentAlignment = Alignment.Center
                             ) {
+                                if (ep.poster.isNotBlank()) {
+                                    AsyncImage(
+                                        model = ep.poster,
+                                        contentDescription = "${ep.title} thumbnail",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
                                 Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${ep.title}", tint = Color.White)
                             }
                             Column(Modifier.padding(start = 12.dp).weight(1f)) {
