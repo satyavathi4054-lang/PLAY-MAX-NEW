@@ -174,6 +174,7 @@ data class Movie(
     val desc: String,
     val color: Color,
     val url: String,
+    val trailerUrl: String = "",
     val series: Boolean,
     val langs: List<String>,
     val director: Person,
@@ -266,6 +267,7 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
             desc = string("description", "desc") ?: "",
             color = palette[index % palette.size],
             url = stream,
+             trailerUrl = string("trailerDirectUrl", "trailerUrl", "trailer_url", "trailerVideoUrl") ?: "",
             series = getBoolean("series") ?: (string("type")?.contains("series", true) == true),
             langs = langs,
             director = director,
@@ -1264,7 +1266,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         }
     }
 
-    val streamUrl = episode?.url ?: m.url
+    val streamUrl = if (trailer) m.trailerUrl else (episode?.url ?: m.url)
     val playbackTitle = episode?.title ?: m.title
     val playbackProgressKey = progressKey(m, episode)
     val player = remember(m.id, episode?.id) {
@@ -1288,6 +1290,9 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         playerError = null
         firstFrameRendered = false
         try {
+            if (streamUrl.isBlank()) {
+                throw IllegalStateException(if (trailer) "Trailer direct video URL is not set for this title" else "Video URL is empty")
+            }
             val (resolvedUrl, headers) = resolvePlayMaxStream(streamUrl)
             val http = DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
