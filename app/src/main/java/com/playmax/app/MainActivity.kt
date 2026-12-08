@@ -247,7 +247,7 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
                 when (item) {
                     is Map<*, *> -> {
                         val name = item["name"]?.toString()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                        Person(cleanPersonName(name), item["role"]?.toString() ?: "Cast", item["photo"]?.toString() ?: "")
+                        Person(cleanPersonName(name), item["character"]?.toString()?.takeIf { it.isNotBlank() } ?: item["role"]?.toString() ?: "Cast", item["photo"]?.toString() ?: "")
                     }
                     is String -> Person(cleanPersonName(item), "Cast")
                     else -> null
