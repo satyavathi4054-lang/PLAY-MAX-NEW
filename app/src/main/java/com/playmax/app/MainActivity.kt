@@ -181,6 +181,9 @@ data class Movie(
     val cast: List<Person>,
     val poster: String = "",
     val bannerImage: String = "",
+    val homeBannerImage: String = "",
+    val detailsBannerImage: String = "",
+    val playerBannerImage: String = "",
     val continueWatchingImage: String = "",
     val firestoreId: String = "",
     val episodes: List<Episode> = emptyList(),
@@ -275,6 +278,9 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
             cast = cast,
             poster = string("poster", "poster_url", "posterUrl", "thumbnail") ?: "",
             bannerImage = string("bannerImage", "banner_image", "bannerUrl", "banner_url", "heroImage") ?: "",
+            homeBannerImage = string("homeBannerImage", "home_banner_image") ?: "",
+            detailsBannerImage = string("detailsBannerImage", "details_banner_image") ?: "",
+            playerBannerImage = string("playerBannerImage", "player_banner_image") ?: "",
             continueWatchingImage = string("continueWatchingImage", "continue_watching_image", "continueWatchingPoster") ?: "",
             firestoreId = id,
             introEndMs = parseIntroEndMillis(get("introEndTime") ?: get("intro_end_time") ?: get("introEndMs") ?: get("intro_end_ms"))
@@ -1025,7 +1031,7 @@ fun DetailScreen(
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(250.dp).background(m.color)) {
-            val detailArtwork = m.bannerImage.ifBlank { m.poster }
+            val detailArtwork = m.detailsBannerImage.ifBlank { m.bannerImage }.ifBlank { m.poster }
             if (detailArtwork.isNotBlank()) {
                 AsyncImage(model = detailArtwork, contentDescription = "${m.title} banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
@@ -1469,7 +1475,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         )
         // Keep the selected landscape banner visible until ExoPlayer renders the first video frame.
         // Fall back to the episode/movie poster for older catalogue entries without a banner.
-        val playbackPoster = m.bannerImage.takeIf { it.isNotBlank() } ?: episode?.poster?.takeIf { it.isNotBlank() } ?: m.poster
+        val playbackPoster = m.playerBannerImage.takeIf { it.isNotBlank() } ?: m.bannerImage.takeIf { it.isNotBlank() } ?: episode?.poster?.takeIf { it.isNotBlank() } ?: m.poster
         if (!firstFrameRendered && playbackPoster.isNotBlank()) {
             AsyncImage(
                 model = playbackPoster,
