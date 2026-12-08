@@ -1329,7 +1329,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     var locked by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(false) }
     var screenSizePanel by remember { mutableStateOf(false) }
-    var screenSizeMode by rememberSaveable(m.id) { mutableIntStateOf(0) }
+    var screenSizeMode by rememberSaveable(m.id) { mutableIntStateOf(2) }
     var touch by remember { mutableIntStateOf(0) }
     var speedIdx by remember { mutableIntStateOf(0) }
     var subSizeIdx by remember { mutableIntStateOf(1) }
@@ -1481,7 +1481,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             AsyncImage(
                 model = playbackPoster,
                 contentDescription = "${m.title} poster",
-                contentScale = ContentScale.Fit,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().background(Color.Black)
             )
         }
