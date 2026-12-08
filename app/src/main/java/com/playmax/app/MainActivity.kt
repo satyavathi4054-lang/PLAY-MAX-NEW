@@ -161,7 +161,7 @@ private val Grey = Color(0xFF9A9A9A)
 
 data class Person(val name: String, val role: String, val photo: String = "")
 
-data class Episode(val id: String, val number: Int, val title: String, val url: String, val season: Int = 1)
+data class Episode(val id: String, val number: Int, val title: String, val url: String, val season: Int = 1, val poster: String = "")
 
 data class Movie(
     val id: Int,
@@ -288,10 +288,13 @@ class Store(ctx: Context) {
         sp.edit().putString(key, v.joinToString(",")).apply()
     }
 
-    fun pos(id: Int): Long = sp.getLong("pos$id", 0L)
-    fun dur(id: Int): Long = sp.getLong("dur$id", 0L)
-    fun saveProgress(id: Int, pos: Long, dur: Long) {
-        sp.edit().putLong("pos$id", pos).putLong("dur$id", dur).apply()
+    fun pos(id: Int): Long = pos(id.toString())
+    fun dur(id: Int): Long = dur(id.toString())
+    fun pos(key: String): Long = sp.getLong("pos$key", 0L)
+    fun dur(key: String): Long = sp.getLong("dur$key", 0L)
+    fun saveProgress(id: Int, pos: Long, dur: Long) = saveProgress(id.toString(), pos, dur)
+    fun saveProgress(key: String, pos: Long, dur: Long) {
+        sp.edit().putLong("pos$key", pos).putLong("dur$key", dur).apply()
     }
 }
 
@@ -382,7 +385,8 @@ class MainActivity : ComponentActivity() {
                                             title = ep.getString("title")?.takeIf { it.isNotBlank() }
                                                 ?: "Episode ${ep.getLong("number") ?: ep.getLong("episodeNumber") ?: 1L}",
                                             url = url,
-                                            season = (ep.getLong("season") ?: ep.getLong("seasonNumber") ?: (doc.getLong("season") ?: 1L)).toInt()
+                                            season = (ep.getLong("season") ?: ep.getLong("seasonNumber") ?: (doc.getLong("season") ?: 1L)).toInt(),
+                                            poster = ep.getString("poster") ?: ep.getString("thumbnail") ?: ep.getString("image") ?: ep.getString("poster_url") ?: ""
                                         )
                                     }.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
                                     MOVIES = MOVIES.map { movie -> if (movie.firestoreId == doc.id) movie.copy(episodes = episodes) else movie }
@@ -408,6 +412,9 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class PlayReq(val id: Int, val trailer: Boolean = false, val episode: Episode? = null)
+
+private fun progressKey(movie: Movie, episode: Episode?): String =
+    episode?.let { "episode:${movie.firestoreId.ifBlank { movie.id.toString() }}:${it.id}" } ?: movie.id.toString()
 
 @Composable
 fun Root() {
@@ -1189,6 +1196,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
 
     val streamUrl = episode?.url ?: m.url
     val playbackTitle = episode?.title ?: m.title
+    val playbackProgressKey = progressKey(m, episode)
     val player = remember(m.id, episode?.id) {
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
         ExoPlayer.Builder(ctx, DefaultRenderersFactory(ctx)
@@ -1216,7 +1224,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 .setDefaultRequestProperties(headers)
             player.setMediaSource(DefaultMediaSourceFactory(http).createMediaSource(MediaItem.fromUri(resolvedUrl)))
             if (!trailer) {
-                val saved = store.pos(m.id)
+                val saved = store.pos(playbackProgressKey)
                 if (saved > 0) player.seekTo(saved)
             }
             player.prepare()
@@ -1287,7 +1295,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 val d = player.duration
                 val p = player.currentPosition
                 if (d > 0) {
-                    store.saveProgress(m.id, if (p > d * 0.95) 0L else p, d)
+                    store.saveProgress(playbackProgressKey, if (p > d * 0.95) 0L else p, d)
                 }
             }
             player.release()
@@ -1397,9 +1405,10 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             }
         )
         // Keep the movie poster visible until ExoPlayer renders the first video frame.
-        if (!firstFrameRendered && m.poster.isNotBlank()) {
+        val playbackPoster = episode?.poster?.takeIf { it.isNotBlank() } ?: m.poster
+        if (!firstFrameRendered && playbackPoster.isNotBlank()) {
             AsyncImage(
-                model = m.poster,
+                model = playbackPoster,
                 contentDescription = "${m.title} poster",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().background(Color.Black)
