@@ -1184,7 +1184,7 @@ private suspend fun resolvePlayMaxStream(source: String): Pair<String, Map<Strin
         val userAgent = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
         val baseHeaders = mapOf(
             "User-Agent" to userAgent,
-            "Referer" to "\${parsed.protocol}://\${parsed.host}/"
+            "Referer" to "${parsed.protocol}://${parsed.host}/"
         )
         val mediaPattern = Regex("""(?i)\.(mp4|m4v|mkv|webm|mov|ts|m3u8|mpd)(?:$|\?)""")
         if (mediaPattern.containsMatchIn(parsed.path)) return@withContext trimmed to baseHeaders
@@ -1196,7 +1196,7 @@ private suspend fun resolvePlayMaxStream(source: String): Pair<String, Map<Strin
             readTimeout = 20000
             setRequestProperty("User-Agent", userAgent)
             setRequestProperty("Accept", "text/html,application/json,video/*,application/vnd.apple.mpegurl,application/dash+xml,application/octet-stream,*/*")
-            setRequestProperty("Referer", "\${parsed.protocol}://\${parsed.host}/")
+            setRequestProperty("Referer", "${parsed.protocol}://${parsed.host}/")
         }
         try {
             val status = connection.responseCode
@@ -1232,7 +1232,7 @@ private suspend fun resolvePlayMaxStream(source: String): Pair<String, Map<Strin
                 if (type == "application/octet-stream" || type.isBlank()) {
                     return@withContext finalUrl.toString() to mapOf("User-Agent" to userAgent, "Referer" to trimmed)
                 }
-                throw IllegalStateException("Unsupported video response type: \${type.ifBlank { "unknown" }}")
+                throw IllegalStateException("Unsupported video response type: ${type.ifBlank { "unknown" }}")
             }
 
             fun cleanCandidate(raw: String?): String? {
@@ -1486,8 +1486,6 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             factory = { c ->
                 PlayerView(c).apply {
                     useController = false
-                    // TextureView is more reliable when Compose swaps movie/episode players.
-                    useTextureView = true
                     this.player = player
                 }
             },
