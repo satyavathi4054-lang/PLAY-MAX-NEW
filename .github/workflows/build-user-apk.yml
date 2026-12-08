@@ -60,6 +60,12 @@ jobs:
           done
           grep -RniE 'minSdk|uses-sdk' "$PROJECT" --include='*.gradle' --include='*.gradle.kts' --include='*.properties' --include='AndroidManifest.xml' || true
           grep -qE 'minSdk[[:space:]]+26|minSdkVersion[[:space:]]*=[[:space:]]*26' "$PROJECT/app/build.gradle"
+          # Media3/FFmpeg 1.11.1 is built with Kotlin 2.2 metadata; align Kotlin Gradle plugin.
+          grep -RniE 'org.jetbrains.kotlin|kotlin-gradle-plugin|compose-compiler|kotlinCompilerExtensionVersion' "$PROJECT" --include='*.gradle' --include='*.gradle.kts' --include='*.toml' || true
+          find "$PROJECT" -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'libs.versions.toml' \) -print0 | while IFS= read -r -d '' f; do
+            sed -i -E 's/(org\.jetbrains\.kotlin[^"]*version[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin[[:space:]]*=[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin-gradle-plugin:|kotlin-android:)2\.0\.[0-9]+/\12.2.10/g' "$f"
+          done
+          grep -RniE 'org.jetbrains.kotlin|kotlin-gradle-plugin|kotlinCompilerExtensionVersion' "$PROJECT" --include='*.gradle' --include='*.gradle.kts' --include='*.toml' || true
 
       - name: Use latest repository MainActivity in Android project
         run: |
