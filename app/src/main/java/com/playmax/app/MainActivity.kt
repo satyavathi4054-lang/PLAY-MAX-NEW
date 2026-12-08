@@ -1441,7 +1441,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     )
                     // Keep one fixed subtitle baseline in Auto/Fit, Fill, Zoom and Stretch.
                     // Dynamic letterbox offsets made captions jump toward the centre in Auto.
-                    setBottomPaddingFraction(0.08f)
+                    setBottomPaddingFraction(0.17f)
                     setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second * 1.12f)
                 }
             }
