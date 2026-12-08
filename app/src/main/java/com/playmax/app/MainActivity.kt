@@ -181,8 +181,20 @@ data class Movie(
     val poster: String = "",
     val continueWatchingImage: String = "",
     val firestoreId: String = "",
-    val episodes: List<Episode> = emptyList()
+    val episodes: List<Episode> = emptyList(),
+    val introEndMs: Long = 0L
 )
+
+private fun parseIntroEndMillis(raw: Any?): Long {
+    if (raw == null) return 0L
+    if (raw is Number) return raw.toLong().coerceAtLeast(0L)
+    val value = raw.toString().trim()
+    if (value.isBlank()) return 0L
+    val parts = value.split(":").mapNotNull { it.toLongOrNull() }
+    if (parts.size == 2) return ((parts[0] * 60L) + parts[1]).coerceAtLeast(0L) * 1000L
+    if (parts.size == 3) return ((parts[0] * 3600L) + (parts[1] * 60L) + parts[2]).coerceAtLeast(0L) * 1000L
+    return value.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+}
 
 private const val BASE = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/"
 
@@ -260,7 +272,8 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
             cast = cast,
             poster = string("poster", "poster_url", "posterUrl", "thumbnail") ?: "",
             continueWatchingImage = string("continueWatchingImage", "continue_watching_image", "continueWatchingPoster") ?: "",
-            firestoreId = id
+            firestoreId = id,
+            introEndMs = parseIntroEndMillis(get("introEndTime") ?: get("intro_end_time") ?: get("introEndMs") ?: get("intro_end_ms"))
         )
     } catch (_: Exception) { null }
 }
@@ -1607,6 +1620,26 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     }
                 }
             }
+        }
+
+        // Intro skip stays visible even when playback controls auto-hide.
+        if (!trailer && m.introEndMs > 0L && pos < m.introEndMs && !panel && !locked) {
+            Text(
+                text = "SKIP INTRO",
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 28.dp, bottom = if (showCtl) 150.dp else 34.dp)
+                    .background(Color(0xDD202020), RoundedCornerShape(22.dp))
+                    .clickable {
+                        player.seekTo(m.introEndMs)
+                        pos = m.introEndMs
+                        showCtl = false
+                    }
+                    .padding(horizontal = 18.dp, vertical = 11.dp)
+            )
         }
 
         // Next episode button near the end
