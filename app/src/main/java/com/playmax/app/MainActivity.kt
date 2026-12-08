@@ -533,6 +533,7 @@ fun App() {
                             inList = { it in myList },
                             onOpen = { detailId = it },
                             onPlay = { playReq = PlayReq(it) },
+                            onPlayEpisode = { movieId, ep -> playReq = PlayReq(movieId, false, ep) },
                             onList = { toggleList(it) }
                         )
 
@@ -690,13 +691,21 @@ fun HomeScreen(
     inList: (Int) -> Boolean,
     onOpen: (Int) -> Unit,
     onPlay: (Int) -> Unit,
+    onPlayEpisode: (Int, Episode) -> Unit,
     onList: (Int) -> Unit
 ) {
     val chips = listOf("All", "Movies", "Series", "Telugu", "Hindi")
     val shown = MOVIES.filter { matchesChip(it, chip) }
     val heroes = shown.take(6).ifEmpty { MOVIES.take(6) }
     val heroWidth = (LocalConfiguration.current.screenWidthDp - 28).coerceAtLeast(280).dp
-    val continueList = shown.filter { store.pos(it.id) > 5_000 && store.dur(it.id) > 0 }
+    // Continue Watching must not disappear when a category chip is selected.
+    val continueList = MOVIES.filter { store.pos(it.id) > 5_000 && store.dur(it.id) > 0 }
+    val episodeContinueList = MOVIES.flatMap { movie ->
+        movie.episodes.filter { ep ->
+            val key = progressKey(movie, ep)
+            store.pos(key) > 5_000 && store.dur(key) > 0
+        }.map { ep -> movie to ep }
+    }
 
     LazyColumn(Modifier.fillMaxSize()) {
         item {
@@ -786,36 +795,76 @@ fun HomeScreen(
                 }
             }
         }
-        if (continueList.isNotEmpty()) {
+        if (continueList.isNotEmpty() || episodeContinueList.isNotEmpty()) {
             item { SectionTitle("Continue watching") }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(continueList) { m ->
-                        val frac = (store.pos(m.id).toFloat() / store.dur(m.id)).coerceIn(0f, 1f)
-                        Column(Modifier.width(156.dp)) {
-                            Box(
-                                Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(6.dp)).background(m.color)
-                                    .clickable { onPlay(m.id) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                val continueImage = m.continueWatchingImage.ifBlank { m.poster }
-                                if (continueImage.isNotBlank()) {
-                                    AsyncImage(
-                                        model = continueImage,
-                                        contentDescription = "${m.title} Continue Watching thumbnail",
+            if (continueList.isNotEmpty()) {
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(continueList) { m ->
+                            val savedPos = store.pos(m.id)
+                            val savedDur = store.dur(m.id).coerceAtLeast(1L)
+                            val frac = (savedPos.toFloat() / savedDur).coerceIn(0f, 1f)
+                            Column(Modifier.width(156.dp)) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(6.dp)).background(m.color)
+                                        .clickable { onPlay(m.id) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val continueImage = m.continueWatchingImage.ifBlank { m.poster }
+                                    if (continueImage.isNotBlank()) {
+                                        AsyncImage(
+                                            model = continueImage,
+                                            contentDescription = "${m.title} Continue Watching thumbnail",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x11000000), Color(0x55000000)))))
+                                    Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0x66000000)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                    }
+                                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x55FFFFFF))) {
+                                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Red))
+                                    }
+                                }
+                                Text(m.title, color = Color(0xFFCCCCCC), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            if (episodeContinueList.isNotEmpty()) {
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(episodeContinueList) { (m, ep) ->
+                            val key = progressKey(m, ep)
+                            val savedPos = store.pos(key)
+                            val savedDur = store.dur(key).coerceAtLeast(1L)
+                            val frac = (savedPos.toFloat() / savedDur).coerceIn(0f, 1f)
+                            Column(Modifier.width(156.dp)) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(6.dp)).background(m.color)
+                                        .clickable { onPlayEpisode(m.id, ep) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val image = ep.poster.ifBlank { m.continueWatchingImage.ifBlank { m.poster } }
+                                    if (image.isNotBlank()) AsyncImage(
+                                        model = image,
+                                        contentDescription = "${m.title} ${ep.title}",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
+                                    Box(Modifier.fillMaxSize().background(Color(0x44000000)))
+                                    Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0x66000000)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                    }
+                                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x55FFFFFF))) {
+                                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Red))
+                                    }
                                 }
-                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x11000000), Color(0x55000000)))))
-                                Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0x66000000)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                                }
-                                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x55FFFFFF))) {
-                                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Red))
-                                }
+                                Text(m.title, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
+                                Text("S${ep.season} • E${ep.number}  ${ep.title}", color = Color(0xFFAAAAAA), fontSize = 10.sp, maxLines = 1)
                             }
-                            Text(m.title, color = Color(0xFFCCCCCC), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                         }
                     }
                 }
@@ -1402,12 +1451,11 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     val topBottomInset = if (fitHasTopBottomBars) {
                         ((viewH - (viewW / videoAspect)) / 2f).coerceAtLeast(0f)
                     } else 0f
-                    // Raise captions clearly above the lower edge while keeping them within
-                    // the visible picture. Recalculate the safe inset for each screen-size mode.
-                    // Keep subtitles comfortably above the bottom controls and edge.
-                    // Use a larger safe-zone so captions remain readable on phone screens.
-                    val captionLift = (viewH * 0.23f).coerceAtLeast(72f)
-                    setBottomPaddingFraction(((topBottomInset + captionLift) / viewH).coerceIn(0.22f, 0.48f))
+                    // Keep subtitle baseline near the bottom of the picture. The previous
+                    // 23% lift pushed captions toward the centre; use a small stable lift.
+                    // In FIT mode account for the lower letterbox bar (same height as top bar).
+                    val captionLift = (viewH * 0.045f).coerceAtLeast(18f)
+                    setBottomPaddingFraction(((topBottomInset + captionLift) / viewH).coerceIn(0.04f, 0.28f))
                     setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUB_SIZES[subSizeIdx].second * 1.12f)
                 }
             }
