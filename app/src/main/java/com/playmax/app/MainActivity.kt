@@ -386,7 +386,7 @@ class MainActivity : ComponentActivity() {
                     val docs = snapshot.documents
                     MOVIES = docs.mapIndexedNotNull { index, doc -> doc.toPlayMaxMovie(index) }
                     // Read the Admin-selected hero titles from the same Firestore document.
-                    FirebaseFirestore.getInstance().collection("adminSettings").document("dashboard").get()
+                    FirebaseFirestore.getInstance().collection("banners").document("dashboard").get()
                         .addOnSuccessListener { settings ->
                             val ids = settings.get("featuredMovieIds") as? List<*>
                             selectedDashboardBannerIds.clear()
