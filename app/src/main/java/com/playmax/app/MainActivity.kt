@@ -209,6 +209,7 @@ private const val BASE = "https://commondatastorage.googleapis.com/gtv-videos-bu
 // The catalogue is loaded from the existing Firebase Firestore collection `content`.
 var MOVIES by mutableStateOf(emptyList<Movie>())
 var catalogueLoading by mutableStateOf(true)
+val selectedDashboardBannerIds = mutableStateListOf<String>()
 var catalogueError by mutableStateOf<String?>(null)
 
 private fun cleanPersonName(raw: String?): String {
@@ -384,6 +385,13 @@ class MainActivity : ComponentActivity() {
                 .addOnSuccessListener { snapshot ->
                     val docs = snapshot.documents
                     MOVIES = docs.mapIndexedNotNull { index, doc -> doc.toPlayMaxMovie(index) }
+                    // Read the Admin-selected hero titles from the same Firestore document.
+                    FirebaseFirestore.getInstance().collection("adminSettings").document("dashboard").get()
+                        .addOnSuccessListener { settings ->
+                            val ids = settings.get("featuredMovieIds") as? List<*>
+                            selectedDashboardBannerIds.clear()
+                            ids?.forEach { value -> selectedDashboardBannerIds.add(value.toString()) }
+                        }
                     catalogueError = if (MOVIES.isEmpty()) "No movies found in Firebase collection: content" else null
                     // Use the same series detection rule as the catalogue mapper so
                     // values such as "web-series" and "tv series" are not skipped.
@@ -724,7 +732,10 @@ fun HomeScreen(
 ) {
     val chips = listOf("All", "Movies", "Series", "Telugu", "Hindi")
     val shown = MOVIES.filter { matchesChip(it, chip) }
-    val heroes = shown.take(6).ifEmpty { MOVIES.take(6) }
+    val selectedHeroes = selectedDashboardBannerIds.mapNotNull { id ->
+        MOVIES.firstOrNull { it.firestoreId == id }
+    }
+    val heroes = if (selectedHeroes.isNotEmpty()) selectedHeroes else shown.take(6).ifEmpty { MOVIES.take(6) }
     val heroWidth = (LocalConfiguration.current.screenWidthDp - 28).coerceAtLeast(280).dp
     // Continue Watching must not disappear when a category chip is selected.
     val continueList = MOVIES.filter { store.pos(it.id) > 5_000 && store.dur(it.id) > 0 }
