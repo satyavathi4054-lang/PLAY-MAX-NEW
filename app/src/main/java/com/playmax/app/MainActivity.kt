@@ -1130,7 +1130,7 @@ fun DetailScreen(
                         ) {
                             Box(
                                 Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(m.color)
-                                    .then(if (ep.url.isNotBlank()) Modifier.clickable { onPlayEpisode(m.id, ep) } else Modifier),
+                                    .then(if (ep.url.isNotBlank()) Modifier.clickable { onPlay(false, ep) } else Modifier),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val episodeArtwork = ep.poster.ifBlank {
