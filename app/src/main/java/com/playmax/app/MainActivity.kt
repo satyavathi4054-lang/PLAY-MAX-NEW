@@ -190,7 +190,8 @@ data class Movie(
     val continueWatchingImage: String = "",
     val firestoreId: String = "",
     val episodes: List<Episode> = emptyList(),
-    val introEndMs: Long = 0L
+    val introEndMs: Long = 0L,
+    val tmdbRating: String = ""
 )
 
 private fun parseIntroEndMillis(raw: Any?): Long {
@@ -286,7 +287,8 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
             playerBannerImage = string("playerBannerImage", "player_banner_image") ?: "",
             continueWatchingImage = string("continueWatchingImage", "continue_watching_image", "continueWatchingPoster") ?: "",
             firestoreId = id,
-            introEndMs = parseIntroEndMillis(get("introEndTime") ?: get("intro_end_time") ?: get("introEndMs") ?: get("intro_end_ms"))
+            introEndMs = parseIntroEndMillis(get("introEndTime") ?: get("intro_end_time") ?: get("introEndMs") ?: get("intro_end_ms")),
+            tmdbRating = string("tmdbRating", "tmdb_rating", "vote_average") ?: ""
         )
     } catch (_: Exception) { null }
 }
@@ -1060,6 +1062,9 @@ fun DetailScreen(
             Text(m.title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             Row(Modifier.padding(top = 8.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${m.match}% Match", color = Color(0xFF46D369), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                if (m.tmdbRating.toDoubleOrNull()?.let { it > 0.0 } == true) {
+                    Text("★ ${"%.1f".format(Locale.US, m.tmdbRating.toDouble())}/10 TMDB", color = Color(0xFFFFC107), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
                 Text(m.year, color = Grey, fontSize = 13.sp)
                 Text(m.rating, color = Grey, fontSize = 11.sp, modifier = Modifier.border(1.dp, Color(0xFF777777)).padding(horizontal = 5.dp))
                 Text(m.length, color = Grey, fontSize = 13.sp)
