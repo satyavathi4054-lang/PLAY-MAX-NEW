@@ -10,6 +10,9 @@ import android.media.AudioManager
 import android.util.Log
 import java.net.URL
 import java.net.HttpURLConnection
+import java.net.UnknownHostException
+import java.net.SocketTimeoutException
+import java.io.IOException
 import org.json.JSONObject
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -1357,8 +1360,14 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             player.prepare()
             player.playWhenReady = true
         } catch (e: Exception) {
-            playerError = e.message ?: "Unable to resolve video URL"
-            Log.e("PLAY_MAX_PLAYER", "Stream resolution failed for $playbackTitle: $streamUrl", e)
+            val root = generateSequence(e as Throwable?) { it.cause }.lastOrNull() ?: e
+            playerError = when (root) {
+                is UnknownHostException -> "Video server cannot be reached (DNS error). The hosting domain may be offline or unavailable."
+                is SocketTimeoutException -> "Video server took too long to respond. Please try again later."
+                is IOException -> "Network error while opening the video link: ${root.message ?: "connection failed"}"
+                else -> e.message?.takeIf { it.isNotBlank() } ?: "Unable to resolve video URL"
+            }
+            Log.e("PLAY_MAX_PLAYER", "Stream resolution failed for $playbackTitle: ${streamUrl.substringBefore('?')}", e)
         } finally {
             resolvingStream = false
         }
@@ -1405,7 +1414,13 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     }
                     .distinct()
                     .joinToString(" • ")
-                playerError = listOf(error.errorCodeName, details.ifBlank { error.message ?: "Unknown source error" })
+                val rootCause = generateSequence(error as Throwable?) { it.cause }.lastOrNull()
+                val readableError = if (rootCause is NullPointerException) {
+                    "The hosting page returned an invalid or unsupported video stream. Use a direct MP4/HLS/DASH video URL or a supported host link."
+                } else {
+                    details.ifBlank { error.message ?: "Unknown source error" }
+                }
+                playerError = listOf(error.errorCodeName, readableError)
                     .filter { it.isNotBlank() }.joinToString(": ")
                 Log.e("PLAY_MAX_PLAYER", "Playback failed for movieId=${m.id}, title=$playbackTitle, code=${error.errorCodeName}, uri=${streamUrl.substringBefore('?')}", error)
                 firstFrameRendered = false
