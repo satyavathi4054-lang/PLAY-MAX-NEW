@@ -405,7 +405,7 @@ class MainActivity : ComponentActivity() {
                                             ?: ep.getString("streamUrl")?.trim()
                                             ?: ep.getString("stream_url")?.trim()
                                             ?: ""
-                                        if (url.isBlank()) null else Episode(
+                                        Episode(
                                             id = ep.id,
                                             number = (ep.getLong("number") ?: ep.getLong("episodeNumber") ?: ep.getLong("episode") ?: 1L).toInt(),
                                             title = ep.getString("title")?.takeIf { it.isNotBlank() }
@@ -1122,7 +1122,8 @@ fun DetailScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(m.color),
+                                Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(m.color)
+                                    .then(if (ep.url.isNotBlank()) Modifier.clickable { onPlayEpisode(m.id, ep) } else Modifier),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val episodeArtwork = ep.poster.ifBlank {
@@ -1144,7 +1145,7 @@ fun DetailScreen(
                             }
                             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                                 Text("Episode ${ep.number}: ${ep.title}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text("Season $selectedSeason", color = Grey, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                                Text(if (ep.url.isNotBlank()) "Season $selectedSeason" else "Season $selectedSeason • Video link pending", color = Grey, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                             }
                         }
                     }
