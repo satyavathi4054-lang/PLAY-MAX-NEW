@@ -776,7 +776,7 @@ fun HomeScreen(
                             AsyncImage(
                                 model = homeArtwork,
                                 contentDescription = "${movie.title} home banner",
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
