@@ -525,16 +525,18 @@ fun App() {
                 episode = req.episode,
                 store = store,
                 onNext = {
-                    val current = movieById(req.id)
-                    val orderedEpisodes = current.episodes.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
-                    val currentIndex = orderedEpisodes.indexOfFirst { it.id == req.episode?.id }
-                    val nextIndex = currentIndex + 1
-                    if (req.episode != null && nextIndex in orderedEpisodes.indices) {
-                        playReq = PlayReq(req.id, false, orderedEpisodes[nextIndex])
-                    } else if (req.episode != null) {
-                        toast("No next episode available")
-                    } else {
-                        toast("Next movie is not available here")
+                    if (!req.trailer) {
+                        val current = movieById(req.id)
+                        val orderedEpisodes = current.episodes.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
+                        val currentIndex = orderedEpisodes.indexOfFirst { it.id == req.episode?.id }
+                        val nextIndex = currentIndex + 1
+                        if (req.episode != null && nextIndex in orderedEpisodes.indices) {
+                            playReq = PlayReq(req.id, false, orderedEpisodes[nextIndex])
+                        } else if (req.episode != null) {
+                            toast("No next episode available")
+                        } else {
+                            toast("Next movie is not available here")
+                        }
                     }
                 },
                 onExit = { playReq = null }
@@ -1710,8 +1712,10 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         PlayerAction(Icons.Filled.Movie, "Screen Size") { screenSizePanel = !screenSizePanel; panel = false; touch++ }
                         Spacer(Modifier.width(28.dp))
                         PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true; screenSizePanel = false }
-                        Spacer(Modifier.width(36.dp))
-                        PlayerAction(Icons.Filled.SkipNext, "Next Ep.") { onNext() }
+                        if (!trailer) {
+                            Spacer(Modifier.width(36.dp))
+                            PlayerAction(Icons.Filled.SkipNext, "Next Ep.") { onNext() }
+                        }
                     }
                 }
             }
@@ -1738,7 +1742,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         }
 
         // Next episode button near the end
-        if (dur > 0 && pos > dur * 0.92 && !panel && !locked) {
+        if (!trailer && dur > 0 && pos > dur * 0.92 && !panel && !locked) {
             Text(
                 "Next Episode", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = if (showCtl) 110.dp else 30.dp)
