@@ -874,7 +874,13 @@ fun HomeScreen(
                                         .clickable { onPlayEpisode(m.id, ep) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    val image = ep.poster.ifBlank { m.continueWatchingImage }
+                                    val image = ep.poster.ifBlank {
+                                        m.continueWatchingImage.ifBlank {
+                                            m.poster.ifBlank {
+                                                m.detailsBannerImage.ifBlank { m.homeBannerImage.ifBlank { m.bannerImage } }
+                                            }
+                                        }
+                                    }
                                     if (image.isNotBlank()) AsyncImage(
                                         model = image,
                                         contentDescription = "${m.title} ${ep.title}",
@@ -1119,9 +1125,16 @@ fun DetailScreen(
                                 Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(m.color),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (ep.poster.isNotBlank()) {
+                                val episodeArtwork = ep.poster.ifBlank {
+                                    m.continueWatchingImage.ifBlank {
+                                        m.poster.ifBlank {
+                                            m.detailsBannerImage.ifBlank { m.homeBannerImage.ifBlank { m.bannerImage } }
+                                        }
+                                    }
+                                }
+                                if (episodeArtwork.isNotBlank()) {
                                     AsyncImage(
-                                        model = ep.poster,
+                                        model = episodeArtwork,
                                         contentDescription = "${ep.title} thumbnail",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
