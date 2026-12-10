@@ -1043,11 +1043,12 @@ fun HomeScreen(
     onList: (Int) -> Unit
 ) {
     val chips = listOf("All", "Movies", "Series", "Telugu", "Hindi", "Tamil", "English")
-    val shown = MOVIES.filter { matchesChip(it, chip) }
+    // Coming Soon titles belong only in New & Hot, never in the regular Movies/Series catalogue.
+    val shown = MOVIES.filter { !it.comingSoon && matchesChip(it, chip) }
     val selectedHeroes = selectedDashboardBannerIds.mapNotNull { id ->
-        MOVIES.firstOrNull { it.firestoreId == id }
+        MOVIES.firstOrNull { it.firestoreId == id && !it.comingSoon }
     }
-    val heroes = if (selectedHeroes.isNotEmpty()) selectedHeroes else shown.take(6).ifEmpty { MOVIES.take(6) }
+    val heroes = if (selectedHeroes.isNotEmpty()) selectedHeroes else shown.take(6)
     val imageContext = LocalContext.current
     LaunchedEffect(heroes) {
         heroes.forEach { movie ->
