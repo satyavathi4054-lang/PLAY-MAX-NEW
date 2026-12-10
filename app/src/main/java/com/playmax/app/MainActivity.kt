@@ -1339,7 +1339,8 @@ fun PosterGrid(list: List<Movie>, onOpen: (Int) -> Unit) {
 @Composable
 fun SearchScreen(onOpen: (Int) -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
-    val result = MOVIES.filter { it.title.contains(q, true) || it.genre.contains(q, true) }
+    // Coming Soon titles belong only in New & Hot until they are published.
+    val result = MOVIES.filter { !it.comingSoon && (it.title.contains(q, true) || it.genre.contains(q, true)) }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = q,
