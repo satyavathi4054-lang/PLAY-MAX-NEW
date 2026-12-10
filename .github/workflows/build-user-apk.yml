@@ -4,7 +4,7 @@ name: Build PLAY MAX User APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, feature/demo-v6-integration ]
     paths:
       - 'PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip'
       - 'app/src/main/java/com/playmax/app/MainActivity.kt'
