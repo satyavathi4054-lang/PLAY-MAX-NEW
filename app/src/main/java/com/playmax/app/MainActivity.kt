@@ -207,6 +207,10 @@ data class Movie(
     val firestoreId: String = "",
     val episodes: List<Episode> = emptyList(),
     val introEndMs: Long = 0L,
+    val streamQualityUrls: Map<String, String> = emptyMap(),
+    val downloadQualityUrls: Map<String, String> = emptyMap(),
+    val audioChannels: String = "",
+    val uploadedAtMillis: Long = 0L,
 )
 
 private fun parseIntroEndMillis(raw: Any?): Long {
@@ -304,6 +308,23 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
             continueWatchingImage = string("continueWatchingImage", "continue_watching_image", "continueWatchingPoster") ?: "",
             firestoreId = id,
             introEndMs = parseIntroEndMillis(get("introEndTime") ?: get("intro_end_time") ?: get("introEndMs") ?: get("intro_end_ms")),
+            streamQualityUrls = (get("streamQualityUrls") as? Map<*, *>)?.mapNotNull { (k, v) ->
+                val key = k?.toString()?.trim().orEmpty()
+                val value = v?.toString()?.trim().orEmpty()
+                if (key.isNotBlank() && value.isNotBlank()) key to value else null
+            }?.toMap() ?: emptyMap(),
+            downloadQualityUrls = (get("downloadQualityUrls") as? Map<*, *>)?.mapNotNull { (k, v) ->
+                val key = k?.toString()?.trim().orEmpty()
+                val value = v?.toString()?.trim().orEmpty()
+                if (key.isNotBlank() && value.isNotBlank()) key to value else null
+            }?.toMap() ?: emptyMap(),
+            audioChannels = string("audioChannels", "audio_channels", "audioFormat") ?: "",
+            uploadedAtMillis = when (val uploaded = get("uploadedAt") ?: get("createdAt") ?: get("created_at")) {
+                is Number -> uploaded.toLong().let { if (it < 10_000_000_000L) it * 1000L else it }
+                is java.util.Date -> uploaded.time
+                is com.google.firebase.Timestamp -> uploaded.toDate().time
+                else -> 0L
+            },
         )
     } catch (_: Exception) { null }
 }
@@ -813,6 +834,40 @@ fun Poster(m: Movie, modifier: Modifier, onClick: () -> Unit) {
             )
         )
         Text("P", color = Red, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.padding(start = 7.dp, top = 4.dp))
+        val streamKeys = m.streamQualityUrls.keys.map { it.trim().uppercase(Locale.ROOT) }
+        val downloadKeys = m.downloadQualityUrls.keys.map { it.trim().uppercase(Locale.ROOT) }
+        val allQualityKeys = streamKeys + downloadKeys
+        val has4k = allQualityKeys.any { it == "4K" || it.contains("2160") }
+        val hasHd = allQualityKeys.any { it.contains("1080") || it.contains("720") || it == "HD" }
+        val has51 = m.audioChannels.contains("5.1", ignoreCase = true)
+        val isNew = m.uploadedAtMillis > 0L &&
+            System.currentTimeMillis() - m.uploadedAtMillis in 0L..(30L * 24L * 60L * 60L * 1000L)
+        val badges = buildList {
+            if (has4k) add("4K")
+            if (hasHd) add("HD")
+            if (has51) add("5.1")
+            if (isNew) add("NEW")
+        }
+        if (badges.isNotEmpty()) {
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                badges.forEach { label ->
+                    Text(
+                        label,
+                        color = Color.White,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(if (label == "NEW") Color(0xFFE50914) else Color(0xCC171717))
+                            .border(0.6.dp, Color(0x66FFFFFF), RoundedCornerShape(3.dp))
+                            .padding(horizontal = 4.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
         Text(
             m.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 14.sp,
             maxLines = 2,
