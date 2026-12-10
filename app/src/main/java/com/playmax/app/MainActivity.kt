@@ -332,12 +332,16 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
 private fun movieById(id: Int): Movie = MOVIES.firstOrNull { it.id == id }
     ?: error("Requested Firebase movie index $id is not available.")
 
-private fun matchesChip(m: Movie, chip: Int): Boolean = when (chip) {
-    1 -> !m.series
-    2 -> m.series
-    3 -> "Telugu" in m.langs
-    4 -> "Hindi" in m.langs
-    else -> true
+private fun matchesChip(m: Movie, chip: Int): Boolean {
+    val languages = m.langs.map { it.trim().lowercase(Locale.ROOT) }
+    return when (chip) {
+        1 -> !m.series
+        2 -> m.series
+        3 -> languages.any { it == "telugu" || it == "te" }
+        4 -> languages.any { it == "hindi" || it == "hi" }
+        5 -> languages.any { it == "english" || it == "en" || it == "eng" }
+        else -> true
+    }
 }
 
 // ---------------------------------------------------------------- storage (stays on the phone)
@@ -932,7 +936,7 @@ fun HomeScreen(
     onPlayEpisode: (Int, Episode) -> Unit,
     onList: (Int) -> Unit
 ) {
-    val chips = listOf("All", "Movies", "Series", "Telugu", "Hindi")
+    val chips = listOf("All", "Movies", "Series", "Telugu", "Hindi", "English")
     val shown = MOVIES.filter { matchesChip(it, chip) }
     val selectedHeroes = selectedDashboardBannerIds.mapNotNull { id ->
         MOVIES.firstOrNull { it.firestoreId == id }
