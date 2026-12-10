@@ -740,7 +740,7 @@ fun DemoAsyncImage(
     val painter = rememberAsyncImagePainter(model = model)
     val imageReady = painter.state is AsyncImagePainter.State.Success
     Box(modifier.clip(RoundedCornerShape(6.dp))) {
-        AsyncImage(
+        androidx.compose.foundation.Image(
             painter = painter,
             contentDescription = contentDescription,
             contentScale = contentScale,
