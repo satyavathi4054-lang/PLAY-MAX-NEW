@@ -735,8 +735,24 @@ fun DemoAsyncImage(
     accent: Color = Color(0xFF7A2448),
     compactTopLeft: Boolean = false
 ) {
+    AsyncImage(
+        model = model,
+        contentDescription = contentDescription,
+        contentScale = contentScale,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun PosterLoadingAsyncImage(
+    model: Any?,
+    contentDescription: String?,
+    contentScale: ContentScale,
+    modifier: Modifier,
+    accent: Color = Color(0xFF7A2448)
+) {
     Box(modifier) {
-        PlayMaxDemoPlaceholder(accent, Modifier.fillMaxSize(), compactTopLeft = compactTopLeft)
+        PlayMaxDemoPlaceholder(accent, Modifier.fillMaxSize())
         AsyncImage(
             model = model,
             contentDescription = contentDescription,
@@ -752,7 +768,7 @@ fun Poster(m: Movie, modifier: Modifier, onClick: () -> Unit) {
         modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick)
     ) {
         if (m.poster.isNotEmpty()) {
-            DemoAsyncImage(
+            PosterLoadingAsyncImage(
                 model = m.poster,
                 contentDescription = m.title,
                 contentScale = ContentScale.Crop,
@@ -1127,7 +1143,7 @@ fun NewHotScreen(reminders: List<Int>, onOpen: (Int) -> Unit, onRemind: (Int) ->
                     Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(8.dp)).background(m.color).clickable { onOpen(id) }
                 ) {
                     if (m.poster.isNotEmpty()) {
-                        DemoAsyncImage(model = m.poster, contentDescription = m.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = m.color)
+                        PosterLoadingAsyncImage(model = m.poster, contentDescription = m.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = m.color)
                     }
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(0.5f to Color.Transparent, 1f to Color(0xCC000000)))))
                     Text(m.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
