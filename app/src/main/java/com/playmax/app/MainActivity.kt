@@ -469,11 +469,7 @@ fun Root() {
     var splash by remember { mutableStateOf(true) }
     if (catalogueLoading) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Logo(48.dp)
-                Spacer(Modifier.height(16.dp))
-                Text("Loading movies...", color = Color.White)
-            }
+            Logo(54.dp)
         }
     } else if (MOVIES.isEmpty()) {
         Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), contentAlignment = Alignment.Center) {
@@ -487,7 +483,7 @@ fun Root() {
     Crossfade(targetState = splash, label = "splash") { showSplash ->
         if (showSplash) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                Logo(48.dp)
+                Logo(54.dp)
             }
         } else {
             App()
