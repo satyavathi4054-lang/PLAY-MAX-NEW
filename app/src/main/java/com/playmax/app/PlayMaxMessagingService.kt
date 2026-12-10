@@ -35,7 +35,7 @@ class PlayMaxMessagingService : FirebaseMessagingService() {
 
         val openApp = Intent(this, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
-            data = Uri.parse(deepLink)
+            setData(Uri.parse(deepLink))
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val pendingIntent = PendingIntent.getActivity(
