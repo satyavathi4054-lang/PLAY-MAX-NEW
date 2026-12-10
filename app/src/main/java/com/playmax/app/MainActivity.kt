@@ -629,13 +629,12 @@ fun App() {
     var detailId by rememberSaveable { mutableStateOf<Int?>(null) }
     var playReq by remember { mutableStateOf<PlayReq?>(null) }
 
+    // Notification taps should open the New & Hot tab only, never a movie details page.
     LaunchedEffect(PushNavigation.uri) {
-        val uri = PushNavigation.uri
-        if (uri != null) {
+        if (PushNavigation.uri != null) {
+            detailId = null
+            playReq = null
             tab = 2
-            val firestoreId = uri.lastPathSegment.orEmpty()
-            val movie = MOVIES.firstOrNull { it.firestoreId == firestoreId }
-            if (movie != null) detailId = movie.id
             PushNavigation.uri = null
         }
     }
