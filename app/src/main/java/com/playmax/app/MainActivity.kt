@@ -535,18 +535,11 @@ fun Root() {
         splash = false
     }
 
-    Crossfade(targetState = splash, label = "splash") { showSplash ->
+    Crossfade(targetState = splash || catalogueLoading, label = "splash") { showSplash ->
         if (showSplash) {
+            // Keep the splash as logo-only until the catalogue is ready.
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 Logo(48.dp)
-            }
-        } else if (catalogueLoading) {
-            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Logo(48.dp)
-                    Spacer(Modifier.height(16.dp))
-                    Text("Loading movies...", color = Color.White)
-                }
             }
         } else if (MOVIES.isEmpty()) {
             Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), contentAlignment = Alignment.Center) {
