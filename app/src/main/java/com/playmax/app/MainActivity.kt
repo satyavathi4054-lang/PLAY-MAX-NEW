@@ -4,6 +4,10 @@ package com.playmax.app
 
 import android.content.Context
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
@@ -164,8 +168,13 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.delay
 import java.util.Locale
+
+object PushNavigation {
+    var uri by mutableStateOf<Uri?>(null)
+}
 
 // ---------------------------------------------------------------- theme
 
@@ -425,6 +434,11 @@ class MainActivity : ComponentActivity() {
             old?.uncaughtException(t, e)
         }
         WindowCompat.setDecorFitsSystemWindows(window, true)
+        PushNavigation.uri = intent?.data
+        FirebaseMessaging.getInstance().subscribeToTopic("playmax_all")
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301)
+        }
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(primary = Red, background = Bg, surface = Bg)
@@ -496,6 +510,12 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, catalogueError, Toast.LENGTH_LONG).show()
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        PushNavigation.uri = intent.data
+    }
 }
 
 private data class PlayReq(val id: Int, val trailer: Boolean = false, val episode: Episode? = null)
@@ -545,6 +565,17 @@ fun App() {
     var chip by rememberSaveable { mutableIntStateOf(0) }
     var detailId by rememberSaveable { mutableStateOf<Int?>(null) }
     var playReq by remember { mutableStateOf<PlayReq?>(null) }
+
+    LaunchedEffect(PushNavigation.uri) {
+        val uri = PushNavigation.uri
+        if (uri != null) {
+            tab = 2
+            val firestoreId = uri.lastPathSegment.orEmpty()
+            val movie = MOVIES.firstOrNull { it.firestoreId == firestoreId }
+            if (movie != null) detailId = movie.id
+            PushNavigation.uri = null
+        }
+    }
 
     fun toast(msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 
