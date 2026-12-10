@@ -217,6 +217,8 @@ private fun parseIntroEndMillis(raw: Any?): Long {
 }
 
 private const val BASE = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/"
+// Copied from PLAY-MAX-ADMIN-NEW app/build.gradle.kts; keep existing app logic unchanged.
+private const val TMDB_API_KEY = "e55425032d3d0f371fc776f302e7c09b"
 
 // The catalogue is loaded from the existing Firebase Firestore collection `content`.
 var MOVIES by mutableStateOf(emptyList<Movie>())
