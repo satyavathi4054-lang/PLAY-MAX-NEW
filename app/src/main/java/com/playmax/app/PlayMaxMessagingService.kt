@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
+// Receives data messages addressed to the playmax_all topic.
 class PlayMaxMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         com.google.firebase.messaging.FirebaseMessaging.getInstance()
