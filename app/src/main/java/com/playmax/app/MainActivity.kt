@@ -1273,7 +1273,16 @@ fun DetailScreen(
         Column(Modifier.padding(horizontal = 14.dp)) {
             Text(m.title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             Row(Modifier.padding(top = 8.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${m.match}% Match", color = Color(0xFF46D369), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(
+                    "${m.match}% MATCH",
+                    color = Color(0xFF46D369),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 11.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(5.dp))
+                        .background(Color(0x2228C76F))
+                        .border(0.7.dp, Color(0x6646D369), RoundedCornerShape(5.dp))
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                )
                 Text(m.year, color = Grey, fontSize = 13.sp)
                 Text(m.rating, color = Grey, fontSize = 11.sp, modifier = Modifier.border(1.dp, Color(0xFF777777)).padding(horizontal = 5.dp))
                 Text(m.length, color = Grey, fontSize = 13.sp)
@@ -2020,9 +2029,15 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
             val text = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
             Box(Modifier.fillMaxSize().background(Color(0xF0000000)).clickable(enabled = false) {}) {
-                Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 20.dp)) {
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xF5222222), Color(0xF50A0A0A))))
+                        .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Audio & Subtitles", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("Audio & Subtitles", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                         IconButton(onClick = { panel = false }) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White) }
                     }
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
@@ -2085,7 +2100,14 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
 
 @Composable
 fun PlayerAction(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.clip(RoundedCornerShape(12.dp))
+            .background(Color(0x66202020))
+            .border(0.7.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
         Text(label, color = Color.White, fontSize = 12.sp)
     }
@@ -2093,12 +2115,19 @@ fun PlayerAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 @Composable
 fun PanelHeader(text: String) {
-    Text(text, color = Grey, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+    Text(text, color = Color(0xFFE50914), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 7.dp))
 }
 
 @Composable
 fun PanelOption(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) Color(0x33E50914) else Color(0x22111111))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(Modifier.width(28.dp)) {
             if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = Red, modifier = Modifier.size(20.dp))
         }
