@@ -97,6 +97,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -111,6 +116,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -663,10 +669,47 @@ fun Logo(height: Dp) {
 }
 
 @Composable
+fun PlayMaxDemoPlaceholder(accent: Color, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "placeholderShimmer")
+    val shimmerX by transition.animateFloat(
+        initialValue = -1f, targetValue = 2f,
+        animationSpec = infiniteRepeatable(animation = tween(2800), repeatMode = RepeatMode.Restart),
+        label = "shimmerX"
+    )
+    Box(modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF0B0B0B))) {
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(
+            colors = listOf(accent.copy(alpha = 0.42f), Color.Transparent),
+            center = Offset(Float.POSITIVE_INFINITY, 0f), radius = 900f
+        )))
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+            colors = listOf(Color(0xFF1F1F1F), Color(0xFF0B0B0B)),
+            start = Offset.Zero, end = Offset(500f, 900f)
+        )))
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.07f), Color.Transparent),
+            start = Offset(shimmerX * 900f, 0f), end = Offset(shimmerX * 900f + 260f, 900f)
+        )))
+        Box(Modifier.fillMaxSize().padding(1.dp).border(0.5.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(6.dp)))
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(54.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE50914))
+                .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+            }
+            Text(buildAnnotatedString {
+                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 3.sp)) { append("PLAY") }
+                withStyle(SpanStyle(color = Color(0xFFE50914), fontWeight = FontWeight.Black, letterSpacing = 3.sp)) { append(" MAX") }
+            }, fontSize = 19.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
 fun Poster(m: Movie, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.clip(RoundedCornerShape(6.dp)).background(m.color).clickable(onClick = onClick)
+        modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick)
     ) {
+        PlayMaxDemoPlaceholder(m.color, Modifier.fillMaxSize())
         if (m.poster.isNotEmpty()) {
             AsyncImage(
                 model = m.poster,
@@ -802,9 +845,10 @@ fun HomeScreen(
                 items(heroes, key = { it.id }) { movie ->
                     Box(
                         Modifier.width(heroWidth).height(490.dp)
-                            .clip(RoundedCornerShape(8.dp)).background(movie.color)
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { onOpen(movie.id) }
                     ) {
+                        PlayMaxDemoPlaceholder(movie.color, Modifier.fillMaxSize())
                         val homeArtwork = movie.homeBannerImage.ifBlank { movie.poster.ifBlank { movie.detailsBannerImage } }
                         if (homeArtwork.isNotBlank()) {
                             AsyncImage(
