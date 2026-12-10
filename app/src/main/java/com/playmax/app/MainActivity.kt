@@ -833,6 +833,7 @@ fun FilledButton(text: String, icon: ImageVector, bg: Color, fg: Color, modifier
 
 // ---------------------------------------------------------------- home
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     store: Store,
