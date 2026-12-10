@@ -938,7 +938,7 @@ fun HomeScreen(
                             maxLines = 2,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.align(Alignment.TopCenter)
-                                .fillMaxWidth().padding(horizontal = 24.dp).padding(top = 70.dp)
+                                .fillMaxWidth().padding(horizontal = 24.dp).padding(top = 110.dp)
                         )
                         Column(
                             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
