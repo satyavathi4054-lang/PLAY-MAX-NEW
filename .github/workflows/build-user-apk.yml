@@ -8,6 +8,7 @@ on:
     paths:
       - 'PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip'
       - 'app/src/main/java/com/playmax/app/MainActivity.kt'
+      - 'app/src/main/java/com/playmax/app/PlayMaxMessagingService.kt'
       - '.github/workflows/build-user-apk.yml'
 
 permissions:
@@ -70,6 +71,32 @@ jobs:
       - name: Use latest repository MainActivity in Android project
         run: |
           cp app/src/main/java/com/playmax/app/MainActivity.kt extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt
+
+      - name: Add Firebase Cloud Messaging support
+        run: |
+          PROJECT=extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
+          mkdir -p "$PROJECT/app/src/main/java/com/playmax/app"
+          cp app/src/main/java/com/playmax/app/PlayMaxMessagingService.kt "$PROJECT/app/src/main/java/com/playmax/app/PlayMaxMessagingService.kt"
+          grep -q "firebase-messaging" "$PROJECT/app/build.gradle" || sed -i "/implementation.*firebase-firestore/a\\    implementation 'com.google.firebase:firebase-messaging'" "$PROJECT/app/build.gradle"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/AndroidManifest.xml")
+          s=p.read_text()
+          if "android.permission.POST_NOTIFICATIONS" not in s:
+              s=s.replace('<manifest ', '<manifest ', 1)
+              s=s.replace('<application', '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n    <application', 1)
+          service='''        <service
+                      android:name=".PlayMaxMessagingService"
+                      android:exported="false">
+                      <intent-filter>
+                          <action android:name="com.google.firebase.MESSAGING_EVENT" />
+                      </intent-filter>
+                  </service>
+          '''
+          if "PlayMaxMessagingService" not in s:
+              s=s.replace('</application>', service + '    </application>')
+          p.write_text(s)
+          PY
 
       - name: Build debug APK
         working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
