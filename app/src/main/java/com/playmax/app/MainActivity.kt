@@ -3,6 +3,7 @@
 package com.playmax.app
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
@@ -80,6 +81,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
@@ -494,7 +496,7 @@ fun App() {
     val store = remember { Store(ctx) }
     val myList = remember { mutableStateListOf<Int>().apply { addAll(store.ids("list")) } }
     val downloads = remember { mutableStateListOf<Int>().apply { addAll(store.ids("dl")) } }
-    val reminders = remember { mutableStateListOf<Int>() }
+    val reminders = remember { mutableStateListOf<Int>().apply { addAll(store.ids("reminders")) } }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var chip by rememberSaveable { mutableIntStateOf(0) }
@@ -560,7 +562,15 @@ fun App() {
                 onPlay = { trailer, episode -> playReq = PlayReq(did, trailer, episode) },
                 onList = { toggleList(did) },
                 onDownload = { toggleDownload(did) },
-                onOpen = { detailId = it }
+                onOpen = { detailId = it },
+                onShare = {
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, movieById(did).title)
+                        putExtra(Intent.EXTRA_TEXT, "Check out ${movieById(did).title} on PLAY MAX.")
+                    }
+                    ctx.startActivity(Intent.createChooser(share, "Share movie"))
+                }
             )
 
             else -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -583,9 +593,9 @@ fun App() {
                             onOpen = { detailId = it },
                             onRemind = {
                                 if (it in reminders) {
-                                    reminders.remove(it); toast("Reminder removed")
+                                    reminders.remove(it); store.setIds("reminders", reminders.toList()); toast("Reminder removed")
                                 } else {
-                                    reminders.add(it); toast("We will remind you")
+                                    reminders.add(it); store.setIds("reminders", reminders.toList()); toast("Reminder saved")
                                 }
                             }
                         )
@@ -1063,7 +1073,8 @@ fun DetailScreen(
     onPlay: (Boolean, Episode?) -> Unit,
     onList: () -> Unit,
     onDownload: () -> Unit,
-    onOpen: (Int) -> Unit
+    onOpen: (Int) -> Unit,
+    onShare: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(250.dp).background(m.color)) {
@@ -1102,10 +1113,17 @@ fun DetailScreen(
                 FilledButton("Trailer", Icons.Filled.Movie, Color(0xFF2A2A2A), Color.White, Modifier.weight(1f)) { onPlay(true, null) }
             }
             Text(m.desc, color = Color(0xFFDDDDDD), fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 16.dp, bottom = 14.dp))
-            Row(Modifier.clickable { onList() }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (inList) Icons.Filled.Check else Icons.Filled.Add, contentDescription = null, tint = Color.White)
-                Spacer(Modifier.width(8.dp))
-                Text(if (inList) "In My list" else "Add to My list", color = Color.White, fontSize = 14.sp)
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clickable { onList() }, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (inList) Icons.Filled.Check else Icons.Filled.Add, contentDescription = null, tint = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (inList) "In My list" else "Add to My list", color = Color.White, fontSize = 14.sp)
+                }
+                Row(Modifier.clickable { onShare() }, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Share, contentDescription = "Share", tint = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Share", color = Color.White, fontSize = 14.sp)
+                }
             }
 
             if (m.series) {
@@ -1557,7 +1575,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 // Always attach the current ExoPlayer instance to the retained PlayerView.
                 if (v.player !== player) v.player = player
                 v.resizeMode = when (screenSizeMode) {
-                    1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
