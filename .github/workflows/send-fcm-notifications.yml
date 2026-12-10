@@ -2,6 +2,11 @@ name: Send PLAY MAX FCM Notifications
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/send-fcm-notifications.yml'
+      - 'scripts/send_fcm_outbox.py'
   schedule:
     - cron: "*/5 * * * *"
 
@@ -16,10 +21,10 @@ jobs:
   send:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Demo V6
+      - name: Checkout Main
         uses: actions/checkout@v4
         with:
-          ref: feature/demo-v6-integration
+          ref: main
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
