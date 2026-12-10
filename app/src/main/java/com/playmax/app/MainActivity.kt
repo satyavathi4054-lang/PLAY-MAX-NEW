@@ -623,7 +623,13 @@ fun BottomNav(selected: Int, onSelect: (Int) -> Unit) {
         "My list" to Icons.Filled.Favorite,
         "Downloads" to Icons.Filled.Download
     )
-    NavigationBar(containerColor = Color(0xFF000000)) {
+    NavigationBar(
+        containerColor = Color(0xD9101010),
+        modifier = Modifier.border(
+            width = 0.7.dp,
+            color = Color(0x24FFFFFF)
+        )
+    ) {
         items.forEachIndexed { i, (label, icon) ->
             NavigationBarItem(
                 selected = selected == i,
@@ -681,11 +687,11 @@ fun PlayMaxDemoPlaceholder(
     )
     Box(modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF0B0B0B))) {
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-            colors = listOf(accent.copy(alpha = 0.42f), Color.Transparent),
+            colors = listOf(Color(0xFFE50914).copy(alpha = 0.22f), Color.Transparent),
             center = Offset(Float.POSITIVE_INFINITY, 0f), radius = 900f
         )))
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(
-            colors = listOf(Color(0xFF1F1F1F), Color(0xFF0B0B0B)),
+            colors = listOf(Color(0xFF241011), Color(0xFF0B0B0B)),
             start = Offset.Zero, end = Offset(500f, 900f)
         )))
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(
@@ -895,8 +901,12 @@ fun HomeScreen(
         stickyHeader {
             Column(
                 Modifier.fillMaxWidth()
-                    .background(Color(0xE60A0A0A))
-                    .border(width = 0.5.dp, color = Color(0x14FFFFFF))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0xD91A1A1A), Color(0xB80A0A0A))
+                        )
+                    )
+                    .border(width = 0.7.dp, color = Color(0x26FFFFFF))
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
