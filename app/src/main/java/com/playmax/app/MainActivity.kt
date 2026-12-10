@@ -674,7 +674,8 @@ fun Logo(height: Dp) {
 fun PlayMaxDemoPlaceholder(
     accent: Color,
     modifier: Modifier = Modifier,
-    compactTopLeft: Boolean = false
+    compactTopLeft: Boolean = false,
+    compactTopRight: Boolean = false
 ) {
     val transition = rememberInfiniteTransition(label = "placeholderShimmer")
     val shimmerX by transition.animateFloat(
@@ -696,7 +697,23 @@ fun PlayMaxDemoPlaceholder(
             start = Offset(shimmerX * 900f, 0f), end = Offset(shimmerX * 900f + 260f, 900f)
         )))
         Box(Modifier.fillMaxSize().padding(1.dp).border(0.5.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(6.dp)))
-        if (compactTopLeft) {
+        if (compactTopRight) {
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFFE50914))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(5.dp)),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                }
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black)) { append("PLAY") }
+                    withStyle(SpanStyle(color = Color(0xFFE50914), fontWeight = FontWeight.Black)) { append("MAX") }
+                }, fontSize = 11.sp, maxLines = 1)
+            }
+        } else if (compactTopLeft) {
             Row(
                 Modifier.align(Alignment.TopStart).padding(9.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -735,7 +752,8 @@ fun DemoAsyncImage(
     contentScale: ContentScale,
     modifier: Modifier,
     accent: Color = Color(0xFF7A2448),
-    compactTopLeft: Boolean = false
+    compactTopLeft: Boolean = false,
+    compactTopRight: Boolean = false
 ) {
     val painter = rememberAsyncImagePainter(model = model)
     val imageReady = painter.state is AsyncImagePainter.State.Success
@@ -747,7 +765,7 @@ fun DemoAsyncImage(
             modifier = Modifier.fillMaxSize()
         )
         if (!imageReady) {
-            PlayMaxDemoPlaceholder(accent, Modifier.fillMaxSize(), compactTopLeft)
+            PlayMaxDemoPlaceholder(accent, Modifier.fillMaxSize(), compactTopLeft, compactTopRight)
         }
     }
 }
@@ -1219,7 +1237,7 @@ fun DetailScreen(
         Box(Modifier.fillMaxWidth().height(240.dp).background(m.color)) {
             val detailArtwork = m.detailsBannerImage
             if (detailArtwork.isNotBlank()) {
-                DemoAsyncImage(model = detailArtwork, contentDescription = "${m.title} banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = m.color)
+                DemoAsyncImage(model = detailArtwork, contentDescription = "${m.title} banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = m.color, compactTopRight = true)
             } else {
                 PlayMaxDemoPlaceholder(m.color, Modifier.fillMaxSize())
             }
