@@ -870,8 +870,13 @@ fun HomeScreen(
     }
 
     LazyColumn(Modifier.fillMaxSize()) {
-        item {
-            Column(Modifier.padding(horizontal = 14.dp).padding(top = 10.dp, bottom = 12.dp)) {
+        stickyHeader {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Color(0xE60A0A0A))
+                    .border(width = 0.5.dp, color = Color(0x14FFFFFF))
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { Logo(30.dp) }
                     Icon(Icons.Filled.Cast, contentDescription = "Cast", tint = Color.White)
@@ -901,7 +906,7 @@ fun HomeScreen(
             ) {
                 items(heroes, key = { it.id }) { movie ->
                     Box(
-                        Modifier.width(heroWidth).height(490.dp)
+                        Modifier.width(heroWidth).height(430.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { onOpen(movie.id) }
                     ) {
@@ -923,21 +928,31 @@ fun HomeScreen(
                                 1f to Bg
                             ))
                         ))
+                        Text(
+                            movie.title,
+                            color = Color.White,
+                            fontSize = 38.sp,
+                            fontWeight = FontWeight.Black,
+                            lineHeight = 40.sp,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.align(Alignment.TopCenter)
+                                .fillMaxWidth().padding(horizontal = 24.dp).padding(top = 70.dp)
+                        )
                         Column(
-                            Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 16.dp)
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                .padding(bottom = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                movie.title, color = Color.White, fontSize = 30.sp,
-                                fontWeight = FontWeight.Black, lineHeight = 34.sp, maxLines = 2
+                                listOf(movie.genre, "Drama", movie.year).filter { it.isNotBlank() }.distinct().joinToString(" • "),
+                                color = Color(0xFFDDDDDD), fontSize = 12.sp,
+                                modifier = Modifier.padding(bottom = 12.dp)
                             )
-                            Text(
-                                listOf(movie.genre, movie.year).filter { it.isNotBlank() }.distinct().joinToString(" • "),
-                                color = Color(0xFFDDDDDD), fontSize = 13.sp,
-                                modifier = Modifier.padding(top = 6.dp)
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 FilledButton("Play", Icons.Filled.PlayArrow, Color.White, Color.Black, Modifier.weight(1f)) {
                                     onPlay(movie.id)
                                 }
@@ -955,7 +970,15 @@ fun HomeScreen(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Text("Swipe to explore  •  ${heroes.size} featured titles", color = Grey, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        heroes.forEachIndexed { index, _ ->
+                            Box(
+                                Modifier.width(if (index == 0) 18.dp else 6.dp).height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(if (index == 0) Color.White else Color(0x66FFFFFF))
+                            )
+                        }
+                    }
                 }
             }
         }
