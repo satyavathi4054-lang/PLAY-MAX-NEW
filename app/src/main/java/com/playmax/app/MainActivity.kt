@@ -117,6 +117,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -146,6 +148,8 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import coil.compose.AsyncImage
+import coil.imageLoader
+import coil.request.ImageRequest
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
@@ -736,6 +740,15 @@ fun HomeScreen(
         MOVIES.firstOrNull { it.firestoreId == id }
     }
     val heroes = if (selectedHeroes.isNotEmpty()) selectedHeroes else shown.take(6).ifEmpty { MOVIES.take(6) }
+    val imageContext = LocalContext.current
+    LaunchedEffect(heroes) {
+        heroes.forEach { movie ->
+            val artwork = movie.homeBannerImage.ifBlank { movie.poster.ifBlank { movie.detailsBannerImage } }
+            if (artwork.isNotBlank()) {
+                imageContext.imageLoader.enqueue(ImageRequest.Builder(imageContext).data(artwork).build())
+            }
+        }
+    }
     val heroWidth = (LocalConfiguration.current.screenWidthDp - 28).coerceAtLeast(280).dp
     // Continue Watching must not disappear when a category chip is selected.
     val continueList = MOVIES.filter { store.pos(it.id) > 5_000 && store.dur(it.id) > 0 }
@@ -782,7 +795,7 @@ fun HomeScreen(
                             .clip(RoundedCornerShape(8.dp)).background(movie.color)
                             .clickable { onOpen(movie.id) }
                     ) {
-                        val homeArtwork = movie.homeBannerImage
+                        val homeArtwork = movie.homeBannerImage.ifBlank { movie.poster.ifBlank { movie.detailsBannerImage } }
                         if (homeArtwork.isNotBlank()) {
                             AsyncImage(
                                 model = homeArtwork,
@@ -1362,6 +1375,14 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             .build()
     }
 
+    DisposableEffect(player, activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) player.pause()
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
+
     var isPlaying by remember { mutableStateOf(false) }
     var resolvingStream by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf(true) }
     var retryStream by remember(m.id, episode?.id, trailer, streamUrl) { mutableIntStateOf(0) }
@@ -1563,7 +1584,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         )
         // Keep the selected landscape banner visible until ExoPlayer renders the first video frame.
         // Fall back to the episode/movie poster for older catalogue entries without a banner.
-        val playbackPoster = m.playerBannerImage
+        val playbackPoster = m.playerBannerImage.ifBlank { m.poster.ifBlank { m.detailsBannerImage.ifBlank { m.homeBannerImage } } }
         if (!firstFrameRendered && playbackPoster.isNotBlank()) {
             AsyncImage(
                 model = playbackPoster,
