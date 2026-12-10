@@ -38,6 +38,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -686,7 +687,7 @@ fun PlayMaxDemoPlaceholder(
         animationSpec = infiniteRepeatable(animation = tween(2800), repeatMode = RepeatMode.Restart),
         label = "shimmerX"
     )
-    Box(modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF0B0B0B))) {
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF0B0B0B))) {
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(
             colors = listOf(Color(0xFFE50914).copy(alpha = 0.22f), Color.Transparent),
             center = Offset(Float.POSITIVE_INFINITY, 0f), radius = 900f
@@ -733,16 +734,19 @@ fun PlayMaxDemoPlaceholder(
                 }, fontSize = 8.5.sp, maxLines = 1)
             }
         } else {
+            // Keep the original Demo V6 proportions; shrink only when a narrow poster
+            // card cannot contain the complete logo, so no part of PLAY MAX is clipped.
+            val logoFit = minOf(1f, maxWidth.value / 132f)
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(54.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE50914))
-                    .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+                verticalArrangement = Arrangement.spacedBy(8.dp * logoFit)) {
+                Box(Modifier.size(54.dp * logoFit).clip(RoundedCornerShape(13.dp * logoFit)).background(Color(0xFFE50914))
+                    .border(1.dp * logoFit, Color.White.copy(alpha = 0.13f), RoundedCornerShape(13.dp * logoFit)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp * logoFit))
                 }
                 Text(buildAnnotatedString {
-                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 3.sp)) { append("PLAY") }
-                    withStyle(SpanStyle(color = Color(0xFFE50914), fontWeight = FontWeight.Black, letterSpacing = 3.sp)) { append(" MAX") }
-                }, fontSize = 19.sp, maxLines = 1)
+                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 3.sp * logoFit)) { append("PLAY") }
+                    withStyle(SpanStyle(color = Color(0xFFE50914), fontWeight = FontWeight.Black, letterSpacing = 3.sp * logoFit)) { append(" MAX") }
+                }, fontSize = 19.sp * logoFit, maxLines = 1, softWrap = false)
             }
         }
     }
