@@ -1140,7 +1140,14 @@ fun SearchScreen(onOpen: (Int) -> Unit) {
                 focusedContainerColor = Color(0xFF2A2A2A), unfocusedContainerColor = Color(0xFF2A2A2A),
                 cursorColor = Red
             ),
-            modifier = Modifier.fillMaxWidth().padding(14.dp)
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 16.dp)
+        )
+        Text(
+            if (q.isBlank()) "Top searches" else "Results",
+            color = Color.White,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 0.dp)
         )
         if (result.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No results", color = Grey) }
