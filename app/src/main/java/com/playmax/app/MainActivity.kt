@@ -1141,7 +1141,9 @@ fun DetailScreen(
         Box(Modifier.fillMaxWidth().height(250.dp).background(m.color)) {
             val detailArtwork = m.detailsBannerImage
             if (detailArtwork.isNotBlank()) {
-                AsyncImage(model = detailArtwork, contentDescription = "${m.title} banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                DemoAsyncImage(model = detailArtwork, contentDescription = "${m.title} banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = m.color)
+            } else {
+                PlayMaxDemoPlaceholder(m.color, Modifier.fillMaxSize())
             }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(0f to Color(0x66000000), 0.4f to Color.Transparent, 1f to Bg))))
             IconButton(
@@ -1665,11 +1667,12 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         // Fall back to the episode/movie poster for older catalogue entries without a banner.
         val playbackPoster = m.playerBannerImage.ifBlank { m.poster.ifBlank { m.detailsBannerImage.ifBlank { m.homeBannerImage } } }
         if (!firstFrameRendered && playbackPoster.isNotBlank()) {
-            AsyncImage(
+            DemoAsyncImage(
                 model = playbackPoster,
                 contentDescription = "${m.title} poster",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().background(Color.Black)
+                modifier = Modifier.fillMaxSize().background(Color.Black),
+                accent = m.color
             )
         }
         if (playerError != null) {
