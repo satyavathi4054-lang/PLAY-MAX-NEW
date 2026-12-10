@@ -758,7 +758,7 @@ fun Avatar(p: Person, size: Dp) {
     Box(Modifier.size(size).clip(CircleShape).background(bgc), contentAlignment = Alignment.Center) {
         Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.34f).sp)
         if (p.photo.isNotEmpty()) {
-            AsyncImage(model = p.photo, contentDescription = p.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            DemoAsyncImage(model = p.photo, contentDescription = p.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = Red)
         }
     }
 }
@@ -868,11 +868,12 @@ fun HomeScreen(
                     ) {
                         val homeArtwork = movie.homeBannerImage.ifBlank { movie.poster.ifBlank { movie.detailsBannerImage } }
                         if (homeArtwork.isNotBlank()) {
-                            AsyncImage(
+                            DemoAsyncImage(
                                 model = homeArtwork,
                                 contentDescription = "${movie.title} home banner",
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
+                                accent = movie.color
                             )
                         }
                         Box(Modifier.fillMaxSize().background(
@@ -936,11 +937,12 @@ fun HomeScreen(
                                 ) {
                                     val continueImage = m.continueWatchingImage
                                     if (continueImage.isNotBlank()) {
-                                        AsyncImage(
+                                        DemoAsyncImage(
                                             model = continueImage,
                                             contentDescription = "${m.title} Continue Watching thumbnail",
                                             contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
+                                            modifier = Modifier.fillMaxSize(),
+                                            accent = m.color
                                         )
                                     }
                                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x11000000), Color(0x55000000)))))
@@ -978,11 +980,12 @@ fun HomeScreen(
                                             }
                                         }
                                     }
-                                    if (image.isNotBlank()) AsyncImage(
+                                    if (image.isNotBlank()) DemoAsyncImage(
                                         model = image,
                                         contentDescription = "${m.title} ${ep.title}",
                                         contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
+                                        modifier = Modifier.fillMaxSize(),
+                                        accent = m.color
                                     )
                                     Box(Modifier.fillMaxSize().background(Color(0x44000000)))
                                     Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0x66000000)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
@@ -1100,7 +1103,7 @@ fun NewHotScreen(reminders: List<Int>, onOpen: (Int) -> Unit, onRemind: (Int) ->
                     Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(8.dp)).background(m.color).clickable { onOpen(id) }
                 ) {
                     if (m.poster.isNotEmpty()) {
-                        AsyncImage(model = m.poster, contentDescription = m.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        DemoAsyncImage(model = m.poster, contentDescription = m.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = m.color)
                     }
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(0.5f to Color.Transparent, 1f to Color(0xCC000000)))))
                     Text(m.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
@@ -1241,11 +1244,12 @@ fun DetailScreen(
                                     }
                                 }
                                 if (episodeArtwork.isNotBlank()) {
-                                    AsyncImage(
+                                    DemoAsyncImage(
                                         model = episodeArtwork,
                                         contentDescription = "${ep.title} thumbnail",
                                         contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
+                                        modifier = Modifier.fillMaxSize(),
+                                        accent = m.color
                                     )
                                 }
                                 Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${ep.title}", tint = Color.White)
