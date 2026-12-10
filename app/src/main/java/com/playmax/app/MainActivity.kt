@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -888,6 +889,16 @@ fun HomeScreen(
         }
     }
     val heroWidth = (LocalConfiguration.current.screenWidthDp - 28).coerceAtLeast(280).dp
+    val heroListState = rememberLazyListState()
+    LaunchedEffect(heroes) {
+        if (heroes.size > 1) {
+            while (true) {
+                delay(5000)
+                val next = (heroListState.firstVisibleItemIndex + 1) % heroes.size
+                heroListState.animateScrollToItem(next)
+            }
+        }
+    }
     // Continue Watching must not disappear when a category chip is selected.
     val continueList = MOVIES.filter { store.pos(it.id) > 5_000 && store.dur(it.id) > 0 }
     val episodeContinueList = MOVIES.flatMap { movie ->
@@ -933,6 +944,7 @@ fun HomeScreen(
         }
         item {
             LazyRow(
+                state = heroListState,
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1004,7 +1016,7 @@ fun HomeScreen(
                             Box(
                                 Modifier.width(if (index == 0) 18.dp else 6.dp).height(6.dp)
                                     .clip(RoundedCornerShape(3.dp))
-                                    .background(if (index == 0) Color.White else Color(0x66FFFFFF))
+                                    .background(if (index == heroListState.firstVisibleItemIndex) Red else Color(0x66FFFFFF))
                             )
                         }
                     }
