@@ -705,13 +705,31 @@ fun PlayMaxDemoPlaceholder(accent: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun DemoAsyncImage(
+    model: Any?,
+    contentDescription: String?,
+    contentScale: ContentScale,
+    modifier: Modifier,
+    accent: Color = Color(0xFF7A2448)
+) {
+    Box(modifier) {
+        PlayMaxDemoPlaceholder(accent, Modifier.fillMaxSize())
+        AsyncImage(
+            model = model,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Composable
 fun Poster(m: Movie, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick)
     ) {
-        PlayMaxDemoPlaceholder(m.color, Modifier.fillMaxSize())
         if (m.poster.isNotEmpty()) {
-            AsyncImage(
+            DemoAsyncImage(
                 model = m.poster,
                 contentDescription = m.title,
                 contentScale = ContentScale.Crop,
@@ -848,7 +866,6 @@ fun HomeScreen(
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { onOpen(movie.id) }
                     ) {
-                        PlayMaxDemoPlaceholder(movie.color, Modifier.fillMaxSize())
                         val homeArtwork = movie.homeBannerImage.ifBlank { movie.poster.ifBlank { movie.detailsBannerImage } }
                         if (homeArtwork.isNotBlank()) {
                             AsyncImage(
