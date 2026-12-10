@@ -1093,7 +1093,8 @@ fun HomeScreen(
                                         contentDescription = "${m.title} ${ep.title}",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize(),
-                                        accent = m.color
+                                        accent = m.color,
+                                        compactTopLeft = true
                                     )
                                     Box(Modifier.fillMaxSize().background(Color(0x44000000)))
                                     Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0x66000000)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
@@ -1261,7 +1262,7 @@ fun DetailScreen(
             if (detailArtwork.isNotBlank()) {
                 DemoAsyncImage(model = detailArtwork, contentDescription = "${m.title} banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = m.color, compactTopRight = true)
             } else {
-                PlayMaxDemoPlaceholder(m.color, Modifier.fillMaxSize())
+                PlayMaxDemoPlaceholder(m.color, Modifier.fillMaxSize(), compactTopRight = true)
             }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(0f to Color(0x66000000), 0.4f to Color.Transparent, 1f to Bg))))
             IconButton(
@@ -1373,7 +1374,8 @@ fun DetailScreen(
                                         contentDescription = "${ep.title} thumbnail",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize(),
-                                        accent = m.color
+                                        accent = m.color,
+                                        compactTopLeft = true
                                     )
                                 }
                                 Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${ep.title}", tint = Color.White)
