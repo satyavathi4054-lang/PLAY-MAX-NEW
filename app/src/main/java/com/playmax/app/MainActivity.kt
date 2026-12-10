@@ -211,6 +211,9 @@ data class Movie(
     val downloadQualityUrls: Map<String, String> = emptyMap(),
     val audioChannels: String = "",
     val uploadedAtMillis: Long = 0L,
+    val comingSoon: Boolean = false,
+    val releaseDate: String = "",
+    val newHotPublishedAtMillis: Long = 0L,
 )
 
 private fun parseIntroEndMillis(raw: Any?): Long {
@@ -319,6 +322,14 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
                 if (key.isNotBlank() && value.isNotBlank()) key to value else null
             }?.toMap() ?: emptyMap(),
             audioChannels = string("audioChannels", "audio_channels", "audioFormat") ?: "",
+            comingSoon = getBoolean("comingSoon") ?: false,
+            releaseDate = string("releaseDate", "release_date") ?: "",
+            newHotPublishedAtMillis = when (val published = get("newHotPublishedAt")) {
+                is Number -> published.toLong().let { if (it < 10_000_000_000L) it * 1000L else it }
+                is java.util.Date -> published.time
+                is com.google.firebase.Timestamp -> published.toDate().time
+                else -> 0L
+            },
             uploadedAtMillis = when (val uploaded = get("uploadedAt") ?: get("createdAt") ?: get("created_at")) {
                 is Number -> uploaded.toLong().let { if (it < 10_000_000_000L) it * 1000L else it }
                 is java.util.Date -> uploaded.time
@@ -1267,12 +1278,19 @@ fun SearchScreen(onOpen: (Int) -> Unit) {
 
 @Composable
 fun NewHotScreen(reminders: List<Int>, onOpen: (Int) -> Unit, onRemind: (Int) -> Unit) {
-    val dates = listOf("Friday", "Saturday", "next week", "Dec 25")
-    val items = MOVIES.take(4).mapIndexed { index, movie -> movie.id to dates[index] }
+    val now = System.currentTimeMillis()
+    val twoDaysMs = 2L * 24L * 60L * 60L * 1000L
+    val items = MOVIES.filter { movie ->
+        !movie.series && (movie.comingSoon ||
+            (movie.newHotPublishedAtMillis > 0L && now - movie.newHotPublishedAtMillis in 0L..twoDaysMs))
+    }.sortedWith(compareBy<Movie> { if (it.comingSoon) 0 else 1 }.thenBy { it.releaseDate })
     LazyColumn(Modifier.fillMaxSize()) {
         item { Text("New & Hot", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(14.dp)) }
-        items(items) { (id, date) ->
-            val m = movieById(id)
+        if (items.isEmpty()) {
+            item { Text("No upcoming movies right now.", color = Grey, modifier = Modifier.padding(16.dp)) }
+        }
+        items(items, key = { it.firestoreId.ifBlank { it.id.toString() } }) { m ->
+            val id = m.id
             val on = id in reminders
             Column(Modifier.padding(horizontal = 14.dp).padding(bottom = 22.dp)) {
                 Box(
@@ -1286,22 +1304,23 @@ fun NewHotScreen(reminders: List<Int>, onOpen: (Int) -> Unit, onRemind: (Int) ->
                 }
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Coming $date", color = Grey, fontSize = 12.sp)
+                        Text(if (m.comingSoon) "Coming ${m.releaseDate}" else "Recently released", color = Grey, fontSize = 12.sp)
                         Text("${m.genre} • ${m.year}", color = Color(0xFFCCCCCC), fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
                     }
-                    Column(Modifier.clickable { onRemind(id) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            if (on) Icons.Filled.NotificationsActive else Icons.Filled.Notifications,
-                            contentDescription = null, tint = if (on) Red else Color.White
-                        )
-                        Text(if (on) "Reminder set" else "Remind me", color = if (on) Red else Color.White, fontSize = 11.sp)
+                    if (m.comingSoon) {
+                        Column(Modifier.clickable { onRemind(id) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                if (on) Icons.Filled.NotificationsActive else Icons.Filled.Notifications,
+                                contentDescription = null, tint = if (on) Red else Color.White
+                            )
+                            Text(if (on) "Reminder set" else "Remind me", color = if (on) Red else Color.White, fontSize = 11.sp)
+                        }
                     }
                 }
             }
         }
     }
 }
-
 // ---------------------------------------------------------------- details
 
 @Composable
