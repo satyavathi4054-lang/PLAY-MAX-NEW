@@ -813,7 +813,7 @@ fun Shelf(title: String, list: List<Movie>, onOpen: (Int) -> Unit) {
     Column {
         SectionTitle(title)
         LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(list) { m -> Poster(m, Modifier.width(116.dp).height(172.dp)) { onOpen(m.id) } }
+            items(list) { m -> Poster(m, Modifier.width(108.dp).height(160.dp)) { onOpen(m.id) } }
         }
     }
 }
@@ -1204,7 +1204,7 @@ fun DetailScreen(
     onShare: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().height(250.dp).background(m.color)) {
+        Box(Modifier.fillMaxWidth().height(240.dp).background(m.color)) {
             val detailArtwork = m.detailsBannerImage
             if (detailArtwork.isNotBlank()) {
                 DemoAsyncImage(model = detailArtwork, contentDescription = "${m.title} banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = m.color)
