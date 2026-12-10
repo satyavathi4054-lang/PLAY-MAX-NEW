@@ -37,3 +37,4 @@ jobs:
         run: python scripts/send_fcm_outbox.py
 
 # Re-trigger sender after repository secret was configured.
+# Keep this workflow on main so scheduled outbox processing remains active.
