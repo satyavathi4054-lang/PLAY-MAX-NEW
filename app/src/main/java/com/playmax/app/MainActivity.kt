@@ -1954,34 +1954,49 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             }
         }
 
-        // Intro skip stays visible even when playback controls auto-hide.
+        // Premium red/black glass Skip Intro card; retains the existing real seek action.
         if (!trailer && m.introEndMs > 0L && pos < m.introEndMs && !panel && !locked) {
-            Text(
-                text = "SKIP INTRO",
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 28.dp, bottom = if (showCtl) 150.dp else 34.dp)
-                    .background(Color(0xDD202020), RoundedCornerShape(22.dp))
+                    .padding(end = 24.dp, bottom = if (showCtl) 150.dp else 34.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xEE260909), Color(0xE8101010))))
+                    .border(1.dp, Color(0x99FF4545), RoundedCornerShape(14.dp))
                     .clickable {
                         player.seekTo(m.introEndMs)
                         pos = m.introEndMs
                         showCtl = false
                     }
-                    .padding(horizontal = 18.dp, vertical = 11.dp)
-            )
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("SKIP INTRO", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.width(7.dp))
+                Text("»", color = Color(0xFFFF5555), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
         }
 
-        // Next episode button near the end
+        // Premium Up Next card; preserves the existing next-episode callback.
         if (!trailer && dur > 0 && pos > dur * 0.92 && !panel && !locked) {
-            Text(
-                "Next Episode", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = if (showCtl) 110.dp else 30.dp)
-                    .clip(RoundedCornerShape(4.dp)).background(Color.White).clickable { onNext() }
-                    .padding(horizontal = 18.dp, vertical = 10.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 24.dp, bottom = if (showCtl) 108.dp else 30.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFFF04444), Color(0xFF8F1010))))
+                    .border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(14.dp))
+                    .clickable { onNext() }
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("UP NEXT", color = Color(0xFFFFE0E0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("Next Episode", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text("▶", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
         }
 
         // Lock
