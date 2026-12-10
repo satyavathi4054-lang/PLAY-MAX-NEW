@@ -213,6 +213,7 @@ data class Movie(
     val detailsBannerImage: String = "",
     val playerBannerImage: String = "",
     val continueWatchingImage: String = "",
+    val comingSoonBannerImage: String = "",
     val firestoreId: String = "",
     val episodes: List<Episode> = emptyList(),
     val introEndMs: Long = 0L,
@@ -318,6 +319,7 @@ private fun DocumentSnapshot.toPlayMaxMovie(index: Int): Movie? {
             detailsBannerImage = string("detailsBannerImage", "details_banner_image") ?: "",
             playerBannerImage = string("playerBannerImage", "player_banner_image") ?: "",
             continueWatchingImage = string("continueWatchingImage", "continue_watching_image", "continueWatchingPoster") ?: "",
+            comingSoonBannerImage = string("comingSoonBannerImage", "coming_soon_banner_image") ?: "",
             firestoreId = id,
             introEndMs = parseIntroEndMillis(get("introEndTime") ?: get("intro_end_time") ?: get("introEndMs") ?: get("intro_end_ms")),
             streamQualityUrls = (get("streamQualityUrls") as? Map<*, *>)?.mapNotNull { (k, v) ->
@@ -526,28 +528,33 @@ private fun progressKey(movie: Movie, episode: Episode?): String =
 @Composable
 fun Root() {
     var splash by remember { mutableStateOf(true) }
-    if (catalogueLoading) {
-        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            Logo(54.dp)
-        }
-    } else if (MOVIES.isEmpty()) {
-        Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(catalogueError ?: "No movies available in Firebase", color = Color.White, textAlign = TextAlign.Center)
-        }
-    } else {
+
+    // Always show the branded splash first, independently of Firestore loading.
     LaunchedEffect(Unit) {
         delay(1700)
         splash = false
     }
+
     Crossfade(targetState = splash, label = "splash") { showSplash ->
         if (showSplash) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                Logo(54.dp)
+                Logo(48.dp)
+            }
+        } else if (catalogueLoading) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Logo(48.dp)
+                    Spacer(Modifier.height(16.dp))
+                    Text("Loading movies...", color = Color.White)
+                }
+            }
+        } else if (MOVIES.isEmpty()) {
+            Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(catalogueError ?: "No movies available in Firebase", color = Color.White, textAlign = TextAlign.Center)
             }
         } else {
             App()
         }
-    }
     }
 }
 
@@ -1327,8 +1334,9 @@ fun NewHotScreen(reminders: List<Int>, onOpen: (Int) -> Unit, onRemind: (Int) ->
                 Box(
                     Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(8.dp)).background(m.color).clickable { onOpen(id) }
                 ) {
-                    if (m.poster.isNotEmpty()) {
-                        PosterLoadingAsyncImage(model = m.poster, contentDescription = m.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = m.color)
+                    val bannerArtwork = if (m.comingSoon) m.comingSoonBannerImage else m.poster
+                    if (bannerArtwork.isNotEmpty()) {
+                        PosterLoadingAsyncImage(model = bannerArtwork, contentDescription = m.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), accent = m.color)
                     }
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(0.5f to Color.Transparent, 1f to Color(0xCC000000)))))
                     Text(m.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
