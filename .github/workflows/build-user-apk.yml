@@ -77,6 +77,8 @@ jobs:
           PROJECT=extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
           mkdir -p "$PROJECT/app/src/main/java/com/playmax/app"
           cp app/src/main/java/com/playmax/app/PlayMaxMessagingService.kt "$PROJECT/app/src/main/java/com/playmax/app/PlayMaxMessagingService.kt"
+          mkdir -p "$PROJECT/app/src/main/res/drawable"
+          cp app/src/main/res/drawable/ic_stat_playmax.xml "$PROJECT/app/src/main/res/drawable/ic_stat_playmax.xml"
           grep -q "firebase-messaging" "$PROJECT/app/build.gradle" || sed -i "/implementation.*firebase-firestore/a\\    implementation 'com.google.firebase:firebase-messaging'" "$PROJECT/app/build.gradle"
           python3 - <<'PY'
           from pathlib import Path
