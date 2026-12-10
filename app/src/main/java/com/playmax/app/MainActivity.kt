@@ -339,7 +339,8 @@ private fun matchesChip(m: Movie, chip: Int): Boolean {
         2 -> m.series
         3 -> languages.any { it == "telugu" || it == "te" }
         4 -> languages.any { it == "hindi" || it == "hi" }
-        5 -> languages.any { it == "english" || it == "en" || it == "eng" }
+        5 -> languages.any { it == "tamil" || it == "ta" }
+        6 -> languages.any { it == "english" || it == "en" || it == "eng" }
         else -> true
     }
 }
@@ -936,7 +937,7 @@ fun HomeScreen(
     onPlayEpisode: (Int, Episode) -> Unit,
     onList: (Int) -> Unit
 ) {
-    val chips = listOf("All", "Movies", "Series", "Telugu", "Hindi", "English")
+    val chips = listOf("All", "Movies", "Series", "Telugu", "Hindi", "Tamil", "English")
     val shown = MOVIES.filter { matchesChip(it, chip) }
     val selectedHeroes = selectedDashboardBannerIds.mapNotNull { id ->
         MOVIES.firstOrNull { it.firestoreId == id }
