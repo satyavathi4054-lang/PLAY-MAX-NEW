@@ -929,22 +929,19 @@ fun HomeScreen(
                                 1f to Bg
                             ))
                         ))
-                        Text(
-                            movie.title,
-                            color = Color.White,
-                            fontSize = 38.sp,
-                            fontWeight = FontWeight.Black,
-                            lineHeight = 40.sp,
-                            maxLines = 2,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.align(Alignment.TopCenter)
-                                .fillMaxWidth().padding(horizontal = 24.dp).padding(top = 110.dp)
-                        )
                         Column(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                .padding(bottom = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                            horizontalAlignment = Alignment.Start
                         ) {
+                            Text(
+                                movie.title,
+                                color = Color.White,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.Black,
+                                lineHeight = 34.sp,
+                                maxLines = 2
+                            )
                             Text(
                                 listOf(movie.genre, "Drama", movie.year).filter { it.isNotBlank() }.distinct().joinToString(" • "),
                                 color = Color(0xFFDDDDDD), fontSize = 12.sp,
