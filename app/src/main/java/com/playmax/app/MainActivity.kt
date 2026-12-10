@@ -156,6 +156,8 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
+import coil.compose.rememberAsyncImagePainter
 import coil.imageLoader
 import coil.request.ImageRequest
 import com.google.firebase.firestore.DocumentSnapshot
@@ -735,12 +737,19 @@ fun DemoAsyncImage(
     accent: Color = Color(0xFF7A2448),
     compactTopLeft: Boolean = false
 ) {
-    AsyncImage(
-        model = model,
-        contentDescription = contentDescription,
-        contentScale = contentScale,
-        modifier = modifier
-    )
+    val painter = rememberAsyncImagePainter(model = model)
+    val imageReady = painter.state is AsyncImagePainter.State.Success
+    Box(modifier.clip(RoundedCornerShape(6.dp))) {
+        AsyncImage(
+            model = model,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = Modifier.fillMaxSize()
+        )
+        if (!imageReady) {
+            PlayMaxDemoPlaceholder(accent, Modifier.fillMaxSize(), compactTopLeft)
+        }
+    }
 }
 
 @Composable
@@ -751,15 +760,13 @@ fun PosterLoadingAsyncImage(
     modifier: Modifier,
     accent: Color = Color(0xFF7A2448)
 ) {
-    Box(modifier) {
-        PlayMaxDemoPlaceholder(accent, Modifier.fillMaxSize())
-        AsyncImage(
-            model = model,
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            modifier = Modifier.fillMaxSize()
-        )
-    }
+    DemoAsyncImage(
+        model = model,
+        contentDescription = contentDescription,
+        contentScale = contentScale,
+        modifier = modifier,
+        accent = accent
+    )
 }
 
 @Composable
