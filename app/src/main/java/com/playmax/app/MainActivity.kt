@@ -733,16 +733,17 @@ fun PlayMaxDemoPlaceholder(
                 }, fontSize = 8.5.sp, maxLines = 1)
             }
         } else {
-            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(54.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE50914))
-                    .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
-                }
-                Text(buildAnnotatedString {
-                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 3.sp)) { append("PLAY") }
-                    withStyle(SpanStyle(color = Color(0xFFE50914), fontWeight = FontWeight.Black, letterSpacing = 3.sp)) { append(" MAX") }
-                }, fontSize = 19.sp, maxLines = 1)
+            // Reusable image placeholders must not repeat the full PLAY MAX wordmark
+            // across every poster/banner while multiple images are still loading.
+            Box(
+                Modifier.align(Alignment.Center)
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xBDE50914))
+                    .border(0.7.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
             }
         }
     }
