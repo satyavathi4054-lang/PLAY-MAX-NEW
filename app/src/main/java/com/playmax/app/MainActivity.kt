@@ -741,7 +741,7 @@ fun DemoAsyncImage(
     val imageReady = painter.state is AsyncImagePainter.State.Success
     Box(modifier.clip(RoundedCornerShape(6.dp))) {
         AsyncImage(
-            model = model,
+            painter = painter,
             contentDescription = contentDescription,
             contentScale = contentScale,
             modifier = Modifier.fillMaxSize()
