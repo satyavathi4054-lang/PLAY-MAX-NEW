@@ -669,7 +669,11 @@ fun Logo(height: Dp) {
 }
 
 @Composable
-fun PlayMaxDemoPlaceholder(accent: Color, modifier: Modifier = Modifier) {
+fun PlayMaxDemoPlaceholder(
+    accent: Color,
+    modifier: Modifier = Modifier,
+    compactTopLeft: Boolean = false
+) {
     val transition = rememberInfiniteTransition(label = "placeholderShimmer")
     val shimmerX by transition.animateFloat(
         initialValue = -1f, targetValue = 2f,
@@ -690,16 +694,34 @@ fun PlayMaxDemoPlaceholder(accent: Color, modifier: Modifier = Modifier) {
             start = Offset(shimmerX * 900f, 0f), end = Offset(shimmerX * 900f + 260f, 900f)
         )))
         Box(Modifier.fillMaxSize().padding(1.dp).border(0.5.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(6.dp)))
-        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(54.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE50914))
-                .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+        if (compactTopLeft) {
+            Row(
+                Modifier.align(Alignment.TopStart).padding(9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFE50914))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(4.dp)),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+                }
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black)) { append("PLAY") }
+                    withStyle(SpanStyle(color = Color(0xFFE50914), fontWeight = FontWeight.Black)) { append("MAX") }
+                }, fontSize = 8.5.sp, maxLines = 1)
             }
-            Text(buildAnnotatedString {
-                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 3.sp)) { append("PLAY") }
-                withStyle(SpanStyle(color = Color(0xFFE50914), fontWeight = FontWeight.Black, letterSpacing = 3.sp)) { append(" MAX") }
-            }, fontSize = 19.sp, maxLines = 1)
+        } else {
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(54.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE50914))
+                    .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+                }
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 3.sp)) { append("PLAY") }
+                    withStyle(SpanStyle(color = Color(0xFFE50914), fontWeight = FontWeight.Black, letterSpacing = 3.sp)) { append(" MAX") }
+                }, fontSize = 19.sp, maxLines = 1)
+            }
         }
     }
 }
@@ -710,10 +732,11 @@ fun DemoAsyncImage(
     contentDescription: String?,
     contentScale: ContentScale,
     modifier: Modifier,
-    accent: Color = Color(0xFF7A2448)
+    accent: Color = Color(0xFF7A2448),
+    compactTopLeft: Boolean = false
 ) {
     Box(modifier) {
-        PlayMaxDemoPlaceholder(accent, Modifier.fillMaxSize())
+        PlayMaxDemoPlaceholder(accent, Modifier.fillMaxSize(), compactTopLeft = compactTopLeft)
         AsyncImage(
             model = model,
             contentDescription = contentDescription,
@@ -942,7 +965,8 @@ fun HomeScreen(
                                             contentDescription = "${m.title} Continue Watching thumbnail",
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize(),
-                                            accent = m.color
+                                            accent = m.color,
+                                            compactTopLeft = true
                                         )
                                     }
                                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x11000000), Color(0x55000000)))))
