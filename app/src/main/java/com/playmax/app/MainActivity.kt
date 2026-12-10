@@ -102,6 +102,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -141,6 +143,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -438,9 +441,6 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, true)
         PushNavigation.uri = intent?.data
         FirebaseMessaging.getInstance().subscribeToTopic("playmax_all")
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301)
-        }
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(primary = Red, background = Bg, surface = Bg)
@@ -527,7 +527,9 @@ private fun progressKey(movie: Movie, episode: Episode?): String =
 
 @Composable
 fun Root() {
+    val context = LocalContext.current
     var splash by remember { mutableStateOf(true) }
+    var showNotificationPrompt by remember { mutableStateOf(false) }
 
     // Always show the branded splash first, independently of Firestore loading.
     LaunchedEffect(Unit) {
@@ -535,18 +537,79 @@ fun Root() {
         splash = false
     }
 
-    Crossfade(targetState = splash || catalogueLoading, label = "splash") { showSplash ->
-        if (showSplash) {
-            // Keep the splash as logo-only until the catalogue is ready.
-            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                Logo(48.dp)
+    // Ask only after the app is ready; the app-owned prompt stays compact.
+    LaunchedEffect(splash, catalogueLoading) {
+        if (!splash && !catalogueLoading && Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !context.getSharedPreferences("playmax_settings", Context.MODE_PRIVATE)
+                .getBoolean("notification_prompt_seen", false)
+        ) {
+            showNotificationPrompt = true
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Crossfade(targetState = splash || catalogueLoading, label = "splash") { showSplash ->
+            if (showSplash) {
+                // Keep the splash as logo-only until the catalogue is ready.
+                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                    Logo(48.dp)
+                }
+            } else if (MOVIES.isEmpty()) {
+                Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), contentAlignment = Alignment.Center) {
+                    Text(catalogueError ?: "No movies available in Firebase", color = Color.White, textAlign = TextAlign.Center)
+                }
+            } else {
+                App()
             }
-        } else if (MOVIES.isEmpty()) {
-            Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(catalogueError ?: "No movies available in Firebase", color = Color.White, textAlign = TextAlign.Center)
+        }
+
+        if (showNotificationPrompt) {
+            Dialog(onDismissRequest = {
+                showNotificationPrompt = false
+                context.getSharedPreferences("playmax_settings", Context.MODE_PRIVATE)
+                    .edit().putBoolean("notification_prompt_seen", true).apply()
+            }) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFF191919)
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Notifications, contentDescription = null, tint = Red, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(9.dp))
+                            Text("Stay updated", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(Modifier.height(7.dp))
+                        Text(
+                            "Allow notifications for new movies and updates.",
+                            color = Color.LightGray,
+                            fontSize = 13.sp
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                showNotificationPrompt = false
+                                context.getSharedPreferences("playmax_settings", Context.MODE_PRIVATE)
+                                    .edit().putBoolean("notification_prompt_seen", true).apply()
+                            }) {
+                                Text("Not now", color = Color.LightGray, fontSize = 13.sp)
+                            }
+                            TextButton(onClick = {
+                                showNotificationPrompt = false
+                                context.getSharedPreferences("playmax_settings", Context.MODE_PRIVATE)
+                                    .edit().putBoolean("notification_prompt_seen", true).apply()
+                                (context as? ComponentActivity)?.requestPermissions(
+                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301
+                                )
+                            }) {
+                                Text("Allow", color = Red, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
             }
-        } else {
-            App()
         }
     }
 }
