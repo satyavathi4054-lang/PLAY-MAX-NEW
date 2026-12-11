@@ -629,12 +629,16 @@ fun App() {
     var detailId by rememberSaveable { mutableStateOf<Int?>(null) }
     var playReq by remember { mutableStateOf<PlayReq?>(null) }
 
-    // Notification taps should open the New & Hot tab only, never a movie details page.
+    // Open the exact uploaded movie when its notification is tapped.
     LaunchedEffect(PushNavigation.uri) {
-        if (PushNavigation.uri != null) {
-            detailId = null
-            playReq = null
-            tab = 2
+        val uri = PushNavigation.uri
+        if (uri != null) {
+            val firestoreId = uri.lastPathSegment.orEmpty()
+            val movie = MOVIES.firstOrNull { it.firestoreId == firestoreId }
+            if (movie != null) {
+                tab = 0
+                detailId = movie.id
+            }
             PushNavigation.uri = null
         }
     }
@@ -1043,9 +1047,9 @@ fun HomeScreen(
 ) {
     val chips = listOf("All", "Movies", "Series", "Telugu", "Hindi", "Tamil", "English")
     // Coming Soon titles belong only in New & Hot, never in the regular Movies/Series catalogue.
-    val shown = MOVIES.filter { !it.comingSoon && matchesChip(it, chip) }
+    val shown = MOVIES.filter { matchesChip(it, chip) }
     val selectedHeroes = selectedDashboardBannerIds.mapNotNull { id ->
-        MOVIES.firstOrNull { it.firestoreId == id && !it.comingSoon }
+        MOVIES.firstOrNull { it.firestoreId == id }
     }
     val heroes = if (selectedHeroes.isNotEmpty()) selectedHeroes else shown.take(6)
     val imageContext = LocalContext.current
@@ -1340,7 +1344,7 @@ fun PosterGrid(list: List<Movie>, onOpen: (Int) -> Unit) {
 fun SearchScreen(onOpen: (Int) -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
     // Coming Soon titles belong only in New & Hot until they are published.
-    val result = MOVIES.filter { !it.comingSoon && (it.title.contains(q, true) || it.genre.contains(q, true)) }
+    val result = MOVIES.filter { it.title.contains(q, true) || it.genre.contains(q, true) }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = q,
