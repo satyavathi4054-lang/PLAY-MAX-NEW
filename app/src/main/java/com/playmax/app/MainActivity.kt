@@ -583,8 +583,8 @@ fun App() {
                 parsed.host.isNotBlank()
         }.getOrDefault(false)
 
-        val sourceUrl = movie.downloadQualityUrls.values.firstOrNull(::isHttpUrl)
-            ?: movie.url.takeIf(::isHttpUrl)
+        val selectedDownload = movie.downloadQualityUrls.entries.firstOrNull { isHttpUrl(it.value) }
+        val sourceUrl = selectedDownload?.value ?: movie.url.takeIf(::isHttpUrl)
         if (sourceUrl == null) {
             toast("A valid HTTP/HTTPS download link is not available")
             return
@@ -608,7 +608,14 @@ fun App() {
                 } else {
                     safeTitle
                 }
-                val taggedBaseName = if (baseName.endsWith(" - PLAY MAX", true)) baseName else "$baseName - PLAY MAX"
+                val qualityLabel = selectedDownload?.key?.trim().orEmpty()
+                val languageLabel = movie.langs.firstOrNull()?.trim().orEmpty()
+                val technicalDetails = listOf(languageLabel, qualityLabel, movie.audioChannels.trim())
+                    .filter { it.isNotBlank() }
+                    .distinctBy { it.lowercase(Locale.ROOT) }
+                    .filterNot { detail -> baseName.contains(detail, ignoreCase = true) }
+                val detailedBaseName = (listOf(baseName) + technicalDetails).joinToString(" - ")
+                val taggedBaseName = if (detailedBaseName.endsWith(" - PLAY MAX", true)) detailedBaseName else "$detailedBaseName - PLAY MAX"
                 val filename = if (extension == null) taggedBaseName else "$taggedBaseName.$extension"
                 val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl))
                     .setTitle(movie.title)
