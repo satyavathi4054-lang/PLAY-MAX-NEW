@@ -1720,6 +1720,13 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     var adjustmentLabel by remember { mutableStateOf("") }
     var adjustmentValue by remember { mutableIntStateOf(0) }
     var adjustmentTick by remember { mutableIntStateOf(0) }
+    var activeAdjustment by remember { mutableStateOf("") }
+    LaunchedEffect(adjustmentTick) {
+        if (activeAdjustment.isNotEmpty()) {
+            delay(1800)
+            activeAdjustment = ""
+        }
+    }
     val audioManager = remember(ctx) { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     var brightnessLevel by remember { mutableStateOf(0.5f) }
     var volumeLevel by remember { mutableStateOf(0f) }
@@ -1928,7 +1935,6 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                                 adjustmentValue = (next * 100f / maxVolume).toInt()
                             }
                             adjustmentTick++
-                            showCtl = true
                         }
                     }
                 )
@@ -1947,6 +1953,39 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 Icon(if (dtap < 0) Icons.Filled.Replay10 else Icons.Filled.Forward10, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
                 Text("10 seconds", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
+        }
+
+        // Brightness and volume rails are independent of the main control overlay.
+        Box(Modifier.fillMaxSize()) {
+                // Side rails remain independently visible.
+                AnimatedVisibility(visible = showCtl || activeAdjustment == "Brightness") {
+                Column(
+                    Modifier.align(Alignment.CenterStart).padding(start = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(Modifier.width(8.dp).height(142.dp).clip(CircleShape).background(Color(0x66888888))) {
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .fillMaxHeight(brightnessLevel.coerceIn(0.02f, 1f))
+                            .clip(CircleShape).background(Color.White))
+                    }
+                    Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White, modifier = Modifier.size(25.dp))
+                }
+                }
+                AnimatedVisibility(visible = showCtl || activeAdjustment == "Volume") {
+                Column(
+                    Modifier.align(Alignment.CenterEnd).padding(end = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(Modifier.width(8.dp).height(142.dp).clip(CircleShape).background(Color(0x66888888))) {
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .fillMaxHeight(volumeLevel.coerceIn(0.02f, 1f))
+                            .clip(CircleShape).background(Color.White))
+                    }
+                    Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", tint = Color.White, modifier = Modifier.size(25.dp))
+                }
+                }
         }
 
         // PLAY MAX reference player layout supplied by the user.
@@ -1974,32 +2013,6 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     IconButton(onClick = { panel = true; showCtl = true; touch++ }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Filled.Tune, contentDescription = "Player settings", tint = Color.White, modifier = Modifier.size(27.dp))
                     }
-                }
-
-                // Persistent reference-style brightness and volume rails.
-                Column(
-                    Modifier.align(Alignment.CenterStart).padding(start = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(Modifier.width(8.dp).height(142.dp).clip(CircleShape).background(Color(0x66888888))) {
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                            .fillMaxHeight(brightnessLevel.coerceIn(0.02f, 1f))
-                            .clip(CircleShape).background(Color.White))
-                    }
-                    Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White, modifier = Modifier.size(25.dp))
-                }
-                Column(
-                    Modifier.align(Alignment.CenterEnd).padding(end = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(Modifier.width(8.dp).height(142.dp).clip(CircleShape).background(Color(0x66888888))) {
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                            .fillMaxHeight(volumeLevel.coerceIn(0.02f, 1f))
-                            .clip(CircleShape).background(Color.White))
-                    }
-                    Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", tint = Color.White, modifier = Modifier.size(25.dp))
                 }
 
                 // Large centred 10-second rewind / play-pause / forward controls.
