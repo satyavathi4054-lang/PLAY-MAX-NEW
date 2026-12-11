@@ -1299,6 +1299,8 @@ fun DownloadsScreen(movies: List<Movie>, store: Store) {
             delay(900)
         }
     }
+    @Suppress("UNUSED_VARIABLE")
+    val refreshVersion = refreshTick
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Text(
