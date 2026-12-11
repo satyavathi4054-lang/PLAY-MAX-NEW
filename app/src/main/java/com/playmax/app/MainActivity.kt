@@ -1955,12 +1955,14 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             }
         }
 
-        // Brightness and volume rails are independent of the main control overlay.
-        Box(Modifier.fillMaxSize()) {
-                // Side rails remain independently visible.
-                AnimatedVisibility(visible = showCtl || activeAdjustment == "Brightness") {
+        // Keep the two reference rails fixed at opposite screen edges.
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AnimatedVisibility(visible = showCtl || activeAdjustment == "Brightness") {
                 Column(
-                    Modifier.align(Alignment.CenterStart).padding(start = 22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -1971,10 +1973,9 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     }
                     Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White, modifier = Modifier.size(25.dp))
                 }
-                }
-                AnimatedVisibility(visible = showCtl || activeAdjustment == "Volume") {
+            }
+            AnimatedVisibility(visible = showCtl || activeAdjustment == "Volume") {
                 Column(
-                    Modifier.align(Alignment.CenterEnd).padding(end = 22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -1985,7 +1986,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     }
                     Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", tint = Color.White, modifier = Modifier.size(25.dp))
                 }
-                }
+            }
         }
 
         // PLAY MAX reference player layout supplied by the user.
