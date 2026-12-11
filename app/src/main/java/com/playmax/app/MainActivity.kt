@@ -1969,16 +1969,54 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     Icon(Icons.Filled.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(30.dp))
                 }
 
-                // PLAY MAX watermark in the top-right, inset from the edge.
+                // Premium PLAY MAX mark: glossy red play tile with silver lettering.
                 Row(
-                    Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 28.dp),
+                    Modifier.align(Alignment.TopEnd)
+                        .padding(top = 66.dp, end = 28.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xAA3A3A3A), Color(0x88202020), Color(0xAA080808))
+                            )
+                        )
+                        .border(1.dp, Color(0x99D8D8D8), RoundedCornerShape(9.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("▶", color = Color.White, fontSize = 15.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Color(0xFFE50914)).padding(horizontal = 7.dp, vertical = 3.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("PLAY ", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                    Text("MAX", color = Color(0xFFE50914), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                    Box(
+                        Modifier.size(width = 23.dp, height = 23.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFFFF5A5F), Color(0xFFE50914), Color(0xFF8B0008))
+                                )
+                            )
+                            .border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = "PLAY MAX",
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        "PLAY",
+                        color = Color(0xFFF2F2F2),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.5.sp
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        "MAX",
+                        color = Color(0xFFFF424B),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.5.sp
+                    )
                 }
 
                 // Large centred 10-second rewind / play-pause / forward controls.
