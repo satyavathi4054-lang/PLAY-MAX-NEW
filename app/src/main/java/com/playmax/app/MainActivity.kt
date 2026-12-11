@@ -171,6 +171,7 @@ import coil.request.ImageRequest
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 // ---------------------------------------------------------------- theme
@@ -551,6 +552,7 @@ fun Root() {
 
 @Composable
 fun App() {
+    val downloadScope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val store = remember { Store(ctx) }
     val myList = remember { mutableStateListOf<Int>().apply { addAll(store.ids("list")) } }
@@ -574,46 +576,55 @@ fun App() {
 
     fun toggleDownload(id: Int) {
         val movie = movieById(id)
-        // Accept any valid public HTTP/HTTPS URL from the Admin app. The server
-        // must still return downloadable content; a normal web page may save as HTML.
         fun isHttpUrl(value: String): Boolean = runCatching {
             val parsed = URL(value.trim())
             (parsed.protocol.equals("http", true) || parsed.protocol.equals("https", true)) &&
                 parsed.host.isNotBlank()
         }.getOrDefault(false)
 
-        val downloadUrl = movie.downloadQualityUrls.values.firstOrNull(::isHttpUrl)
+        val sourceUrl = movie.downloadQualityUrls.values.firstOrNull(::isHttpUrl)
             ?: movie.url.takeIf(::isHttpUrl)
-        if (downloadUrl == null) {
+        if (sourceUrl == null) {
             toast("A valid HTTP/HTTPS download link is not available")
             return
         }
-        try {
-            val parsed = URL(downloadUrl)
-            val pathName = parsed.path.substringAfterLast("/", "")
-            val knownExtension = pathName.substringAfterLast(".", "")
-                .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
-            val extension = knownExtension ?: "mp4"
-            val safeTitle = movie.title.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "PLAY_MAX" }
-            val filename = if (safeTitle.endsWith(".$extension", true)) safeTitle else "$safeTitle.$extension"
-            val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl))
-                .setTitle(movie.title)
-                .setDescription("PLAY MAX download")
-                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(false)
-                .setMimeType("video/*")
-                .setDestinationInExternalPublicDir(
-                    android.os.Environment.DIRECTORY_MOVIES,
-                    "PLAY MAX/$filename"
-                )
-            val manager = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-            val requestId = manager.enqueue(request)
-            store.saveDownloadRequestId(id, requestId)
-            if (id !in downloads) { downloads.add(id); store.setIds("dl", downloads.toList()) }
-            toast("Download request started")
-        } catch (error: Exception) {
-            toast(error.localizedMessage ?: "Could not start download")
+
+        // Resolve host pages (including supported StreamTG pages) to the actual media URL first.
+        downloadScope.launch {
+            try {
+                toast("Preparing download…")
+                val (downloadUrl, headers) = resolvePlayMaxStream(sourceUrl)
+                val parsed = URL(downloadUrl)
+                val pathName = parsed.path.substringAfterLast("/", "")
+                val knownExtension = pathName.substringAfterLast(".", "")
+                    .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
+                val extension = knownExtension ?: "mp4"
+                val safeTitle = movie.title.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "PLAY_MAX" }
+                val filename = if (safeTitle.endsWith(".$extension", true)) safeTitle else "$safeTitle.$extension"
+                val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl))
+                    .setTitle(movie.title)
+                    .setDescription("PLAY MAX download")
+                    .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setAllowedOverMetered(true)
+                    .setAllowedOverRoaming(false)
+                    .setMimeType("video/*")
+                    .setDestinationInExternalPublicDir(
+                        android.os.Environment.DIRECTORY_MOVIES,
+                        "PLAY MAX/$filename"
+                    )
+                headers.forEach { (name, value) -> request.addRequestHeader(name, value) }
+                val manager = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                val requestId = manager.enqueue(request)
+                store.saveDownloadRequestId(id, requestId)
+                if (id !in downloads) {
+                    downloads.add(id)
+                    store.setIds("dl", downloads.toList())
+                }
+                toast("Download started")
+            } catch (error: Exception) {
+                Log.e("PLAY_MAX_DOWNLOAD", "Could not resolve download for ${movie.title}", error)
+                toast(error.localizedMessage ?: "Could not prepare this download link")
+            }
         }
     }
 
