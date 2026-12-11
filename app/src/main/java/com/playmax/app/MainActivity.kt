@@ -72,6 +72,7 @@ import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Home
@@ -686,7 +687,11 @@ fun App() {
                         3 -> TitleGrid("My list", MOVIES.filter { it.id in myList }, "Add movies and series with + to see them here") { detailId = it }
                         else -> DownloadsScreen(
                             movies = MOVIES.filter { it.id in downloads },
-                            store = store
+                            store = store,
+                            onRemove = { movieId ->
+                                downloads.remove(movieId)
+                                store.setIds("dl", downloads.toList())
+                            }
                         )
                     }
                 }
@@ -1289,7 +1294,7 @@ private fun readDownloadState(context: Context, requestId: Long): DownloadUiStat
 }
 
 @Composable
-fun DownloadsScreen(movies: List<Movie>, store: Store) {
+fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) {
     val context = LocalContext.current
     var refreshTick by remember { mutableIntStateOf(0) }
 
@@ -1381,17 +1386,25 @@ fun DownloadsScreen(movies: List<Movie>, store: Store) {
                                 }
                             }
                         }
-                        Box(
-                            Modifier.size(42.dp).clip(CircleShape)
-                                .background(if (complete) Color(0xFF183B27) else Color(0xFF242424)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (complete) {
-                                Icon(Icons.Filled.Check, contentDescription = "Downloaded", tint = Color(0xFF55D887), modifier = Modifier.size(25.dp))
-                            } else if (failed) {
-                                Icon(Icons.Filled.Close, contentDescription = "Download failed", tint = Color(0xFFFF7777), modifier = Modifier.size(22.dp))
-                            } else {
-                                Text(if (state.status == android.app.DownloadManager.STATUS_RUNNING) "$percent%" else "…", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                Modifier.size(42.dp).clip(CircleShape)
+                                    .background(if (complete) Color(0xFF183B27) else Color(0xFF242424)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (complete) {
+                                    Icon(Icons.Filled.Check, contentDescription = "Downloaded", tint = Color(0xFF55D887), modifier = Modifier.size(25.dp))
+                                } else if (failed) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Download failed", tint = Color(0xFFFF7777), modifier = Modifier.size(22.dp))
+                                } else {
+                                    Text(if (state.status == android.app.DownloadManager.STATUS_RUNNING) "$percent%" else "…", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            IconButton(
+                                onClick = { onRemove(movie.id) },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(Icons.Filled.Delete, contentDescription = "Remove from Downloads", tint = Color(0xFFBBBBBB), modifier = Modifier.size(21.dp))
                             }
                         }
                     }
