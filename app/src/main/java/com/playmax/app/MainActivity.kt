@@ -1379,10 +1379,11 @@ fun SearchScreen(onOpen: (Int) -> Unit) {
 fun NewHotScreen(reminders: List<Int>, onOpen: (Int) -> Unit, onRemind: (Int) -> Unit) {
     val now = System.currentTimeMillis()
     val twoDaysMs = 2L * 24L * 60L * 60L * 1000L
+    // Keep New & Hot focused on one latest movie image; every uploaded title remains in Movies.
     val items = MOVIES.filter { movie ->
         !movie.series && (movie.comingSoon ||
             (movie.newHotPublishedAtMillis > 0L && now - movie.newHotPublishedAtMillis in 0L..twoDaysMs))
-    }.sortedWith(compareBy<Movie> { if (it.comingSoon) 0 else 1 }.thenBy { it.releaseDate })
+    }.sortedByDescending { maxOf(it.newHotPublishedAtMillis, it.uploadedAtMillis) }.take(1)
     LazyColumn(Modifier.fillMaxSize()) {
         item { Text("New & Hot", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(14.dp)) }
         if (items.isEmpty()) {
