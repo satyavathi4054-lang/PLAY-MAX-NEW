@@ -2010,8 +2010,17 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     IconButton(onClick = { player.seekBack(); touch++ }, modifier = Modifier.size(64.dp)) {
                         Icon(Icons.Filled.Replay10, contentDescription = "Rewind 10 seconds", tint = Color.White, modifier = Modifier.size(58.dp))
                     }
-                    IconButton(onClick = { if (player.isPlaying) player.pause() else player.play(); touch++ }, modifier = Modifier.size(76.dp)) {
-                        Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = "Play or pause", tint = Color.White, modifier = Modifier.size(76.dp))
+                    Box(
+                        Modifier.size(78.dp).clip(CircleShape).background(Color.White)
+                            .clickable { if (player.isPlaying) player.pause() else player.play(); touch++ },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = "Play or pause",
+                            tint = Color(0xFF111111),
+                            modifier = Modifier.size(48.dp)
+                        )
                     }
                     IconButton(onClick = { player.seekForward(); touch++ }, modifier = Modifier.size(64.dp)) {
                         Icon(Icons.Filled.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(58.dp))
@@ -2191,13 +2200,15 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
 
 @Composable
 fun PlayerAction(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Column(
-        Modifier.widthIn(min = 88.dp).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+    Row(
+        Modifier.clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(28.dp))
-        Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp))
+        Text(label, color = Color.White, fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.Medium)
     }
 }
 
