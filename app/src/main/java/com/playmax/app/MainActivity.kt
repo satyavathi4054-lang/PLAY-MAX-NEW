@@ -1823,6 +1823,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             detectTapGestures(
                 onTap = {
                     if (!panel && !screenSizePanel) {
+                        activeAdjustment = ""
                         showCtl = !showCtl
                         touch++
                     }
@@ -1904,17 +1905,24 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             }
         }
 
-        // Swipe up/down on left side for brightness, right side for volume.
+        // Vertical swipe adjusts only the rail on the touched half; it never reveals player controls.
         Box(
             Modifier.fillMaxSize().pointerInput(locked, panel, screenSizePanel) {
                 var side = 0
                 detectVerticalDragGestures(
                     onDragStart = { point ->
                         side = if (point.x < size.width / 2f) -1 else 1
+                        if (!locked && !panel && !screenSizePanel) {
+                            showCtl = false
+                            activeAdjustment = if (side < 0) "Brightness" else "Volume"
+                            adjustmentTick++
+                        }
                     },
                     onVerticalDrag = { change, dragAmount ->
                         if (!locked && !panel && !screenSizePanel) {
                             change.consume()
+                            showCtl = false
+                            activeAdjustment = if (side < 0) "Brightness" else "Volume"
                             val step = (-dragAmount / size.height.toFloat()).coerceIn(-0.08f, 0.08f)
                             if (side < 0) {
                                 val attrs = activity.window.attributes
@@ -1923,16 +1931,12 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                                 attrs.screenBrightness = next
                                 activity.window.attributes = attrs
                                 brightnessLevel = next
-                                adjustmentLabel = "Brightness"
-                                adjustmentValue = (next * 100).toInt()
                             } else {
                                 val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                                 val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                                 val next = (currentVolume + (step * maxVolume * 2.2f)).toInt().coerceIn(0, maxVolume)
                                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
                                 volumeLevel = next.toFloat() / maxVolume
-                                adjustmentLabel = "Volume"
-                                adjustmentValue = (next * 100f / maxVolume).toInt()
                             }
                             adjustmentTick++
                         }
@@ -1961,7 +1965,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AnimatedVisibility(visible = showCtl || activeAdjustment == "Brightness") {
+            AnimatedVisibility(visible = !showCtl && activeAdjustment == "Brightness" && !panel && !screenSizePanel) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1974,7 +1978,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White, modifier = Modifier.size(25.dp))
                 }
             }
-            AnimatedVisibility(visible = showCtl || activeAdjustment == "Volume") {
+            AnimatedVisibility(visible = !showCtl && activeAdjustment == "Volume" && !panel && !screenSizePanel) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
