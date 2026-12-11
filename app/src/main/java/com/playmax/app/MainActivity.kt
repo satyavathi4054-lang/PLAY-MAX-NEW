@@ -87,6 +87,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -1976,7 +1977,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         // PLAY MAX reference player layout supplied by the user.
         AnimatedVisibility(visible = showCtl && !locked && !panel, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
-                // Header: back, title / episode and cast.
+                // Reference-matched header: back, title/episode, lock and settings.
                 Row(
                     Modifier.align(Alignment.TopCenter).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
@@ -1986,18 +1987,17 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     IconButton(onClick = onExit, modifier = Modifier.size(42.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(30.dp))
                     }
-                    Text(m.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Spacer(Modifier.weight(1f))
-                    IconButton(
-                        onClick = { locked = true; showCtl = false },
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Icon(
-                            Icons.Filled.LockOpen,
-                            contentDescription = "Lock player controls",
-                            tint = Color.White,
-                            modifier = Modifier.size(25.dp)
-                        )
+                    Column(Modifier.weight(1f)) {
+                        Text(m.title.uppercase(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        if (episode != null && !trailer) {
+                            Text("S${episode.season}:E${episode.number} • ${episode.title}", color = Color(0xFFCCCCCC), fontSize = 14.sp, maxLines = 1)
+                        }
+                    }
+                    IconButton(onClick = { locked = true; showCtl = false }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Filled.Lock, contentDescription = "Lock player controls", tint = Color.White, modifier = Modifier.size(25.dp))
+                    }
+                    IconButton(onClick = { panel = true; showCtl = true; touch++ }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Filled.Tune, contentDescription = "Player settings", tint = Color.White, modifier = Modifier.size(27.dp))
                     }
                 }
 
@@ -2048,13 +2048,14 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Match the supplied NetflixStyleMedia3Player: exactly three bottom actions.
+                        // Reference-matched bottom row: Speed, Audio, Lock, Fit/Zoom.
                         PlayerAction(Icons.Filled.Speed, "Speed (${SPEEDS[speedIdx]}x)") {
                             speedIdx = (speedIdx + 1) % SPEEDS.size
                             player.setPlaybackSpeed(SPEEDS[speedIdx]); touch++
                         }
-                        PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true }
-                        PlayerAction(Icons.Filled.Movie, "Fit / Zoom") { screenSizePanel = true }
+                        PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true; touch++ }
+                        PlayerAction(Icons.Filled.Lock, "Lock") { locked = true; showCtl = false }
+                        PlayerAction(Icons.Filled.Movie, "Fit / Zoom") { screenSizePanel = true; touch++ }
                         if (episode != null && !trailer) {
                             PlayerAction(Icons.Filled.SkipNext, "Next") { onNext() }
                         }
