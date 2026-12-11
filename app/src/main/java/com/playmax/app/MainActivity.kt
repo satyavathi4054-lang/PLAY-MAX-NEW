@@ -1934,45 +1934,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 )
             }
         )
-        // Netflix-style on-screen level indicator while adjusting brightness or volume.
-        if (adjustmentLabel.isNotEmpty()) {
-            Column(
-                Modifier.align(if (adjustmentLabel == "Brightness") Alignment.CenterStart else Alignment.CenterEnd)
-                    .padding(horizontal = 30.dp)
-                    .width(66.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0xCC171717))
-                    .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(28.dp))
-                    .padding(horizontal = 12.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                Text(
-                    if (adjustmentLabel == "Brightness") "☀" else "🔊",
-                    color = Color.White,
-                    fontSize = 21.sp
-                )
-                Box(
-                    Modifier.width(7.dp).height(142.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF555555))
-                ) {
-                    Box(
-                        Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .fillMaxHeight((adjustmentValue / 100f).coerceIn(0f, 1f))
-                            .clip(CircleShape)
-                            .background(Color.White)
-                    )
-                }
-                Text(
-                    "$adjustmentValue%",
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
+        // No popup percentage panel: the persistent white side rails show levels.
 
         // Double tap indicator
         if (dtap != 0) {
