@@ -592,7 +592,7 @@ fun App() {
             val pathName = parsed.path.substringAfterLast("/", "")
             val knownExtension = pathName.substringAfterLast(".", "")
                 .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
-            val extension = knownExtension ?: "download"
+            val extension = knownExtension ?: "mp4"
             val safeTitle = movie.title.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "PLAY_MAX" }
             val filename = if (safeTitle.endsWith(".$extension", true)) safeTitle else "$safeTitle.$extension"
             val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl))
