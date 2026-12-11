@@ -1959,13 +1959,12 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             }
         }
 
-        // Keep the two reference rails fixed at opposite screen edges.
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AnimatedVisibility(visible = !showCtl && activeAdjustment == "Brightness" && !panel && !screenSizePanel) {
+        // Fixed, separate side rails: brightness on the far left, volume on the far right.
+        Box(Modifier.fillMaxSize()) {
+            AnimatedVisibility(
+                visible = !showCtl && activeAdjustment == "Brightness" && !panel && !screenSizePanel,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 14.dp)
+            ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1978,7 +1977,10 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White, modifier = Modifier.size(25.dp))
                 }
             }
-            AnimatedVisibility(visible = !showCtl && activeAdjustment == "Volume" && !panel && !screenSizePanel) {
+            AnimatedVisibility(
+                visible = !showCtl && activeAdjustment == "Volume" && !panel && !screenSizePanel,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)
+            ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
