@@ -2294,15 +2294,12 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
 @Composable
 fun PlayerAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(12.dp))
-            .background(Color(0x66202020))
-            .border(0.7.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        Modifier.widthIn(min = 88.dp).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
-        Text(label, color = Color.White, fontSize = 12.sp)
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(28.dp))
+        Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
     }
 }
 
