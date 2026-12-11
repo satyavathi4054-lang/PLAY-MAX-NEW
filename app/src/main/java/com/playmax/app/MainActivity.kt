@@ -568,16 +568,28 @@ fun App() {
 
     fun toggleDownload(id: Int) {
         val movie = movieById(id)
-        val directUrl = movie.downloadQualityUrls.values.firstOrNull { url ->
-            val path = runCatching { URL(url).path.lowercase(Locale.ROOT) }.getOrDefault("")
-            path.endsWith(".mp4") || path.endsWith(".mkv") || path.endsWith(".webm") || path.endsWith(".mov")
-        } ?: movie.url.takeIf { url ->
-            val path = runCatching { URL(url).path.lowercase(Locale.ROOT) }.getOrDefault("")
-            path.endsWith(".mp4") || path.endsWith(".mkv") || path.endsWith(".webm") || path.endsWith(".mov")
+        fun isSupportedDownloadUrl(value: String): Boolean {
+            return runCatching {
+                val parsed = URL(value)
+                val path = parsed.path.lowercase(Locale.ROOT)
+                val mediaFile = listOf(".mp4", ".mkv", ".webm", ".mov").any { path.endsWith(it) }
+                val streamTgFile = parsed.host.equals("streamtg.org", ignoreCase = true) &&
+                    path.startsWith("/dl/")
+                mediaFile || streamTgFile
+            }.getOrDefault(false)
         }
-        if (directUrl == null) { toast("Direct download link is not available for this title"); return }
+        // Prefer configured download qualities, then the movie URL. StreamTG /dl links
+        // are accepted because they resolve the Telegram-hosted file on the server.
+        val directUrl = movie.downloadQualityUrls.values.firstOrNull(::isSupportedDownloadUrl)
+            ?: movie.url.takeIf(::isSupportedDownloadUrl)
+        if (directUrl == null) {
+            toast("Direct or StreamTG download link is not available for this title")
+            return
+        }
         try {
-            val extension = runCatching { URL(directUrl).path.substringAfterLast(".").takeIf { it.length in 2..5 } }.getOrNull() ?: "mp4"
+            val parsed = URL(directUrl)
+            val extension = parsed.path.substringAfterLast("/", "").substringAfterLast(".", "")
+                .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) } ?: "mp4"
             val filename = movie.title.replace(Regex("[^A-Za-z0-9._-]"), "_") + "." + extension
             val request = android.app.DownloadManager.Request(android.net.Uri.parse(directUrl))
                 .setTitle(movie.title)
@@ -590,7 +602,9 @@ fun App() {
             manager.enqueue(request)
             if (id !in downloads) { downloads.add(id); store.setIds("dl", downloads.toList()) }
             toast("Download started")
-        } catch (error: Exception) { toast(error.localizedMessage ?: "Could not start download") }
+        } catch (error: Exception) {
+            toast(error.localizedMessage ?: "Could not start download")
+        }
     }
 
     BackHandler(enabled = playReq == null && detailId != null) { detailId = null }
