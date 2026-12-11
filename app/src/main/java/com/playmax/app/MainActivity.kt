@@ -4,9 +4,6 @@ package com.playmax.app
 
 import android.content.Context
 import android.content.Intent
-import android.Manifest
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.content.pm.ActivityInfo
 import android.os.Bundle
@@ -81,8 +78,6 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
@@ -102,7 +97,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.animation.core.RepeatMode
@@ -143,7 +137,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -171,13 +164,8 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.delay
 import java.util.Locale
-
-object PushNavigation {
-    var uri by mutableStateOf<Uri?>(null)
-}
 
 // ---------------------------------------------------------------- theme
 
@@ -439,8 +427,6 @@ class MainActivity : ComponentActivity() {
             old?.uncaughtException(t, e)
         }
         WindowCompat.setDecorFitsSystemWindows(window, true)
-        PushNavigation.uri = intent?.data
-        FirebaseMessaging.getInstance().subscribeToTopic("playmax_all")
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(primary = Red, background = Bg, surface = Bg)
@@ -513,11 +499,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        PushNavigation.uri = intent.data
-    }
 }
 
 private data class PlayReq(val id: Int, val trailer: Boolean = false, val episode: Episode? = null)
@@ -529,23 +510,11 @@ private fun progressKey(movie: Movie, episode: Episode?): String =
 fun Root() {
     val context = LocalContext.current
     var splash by remember { mutableStateOf(true) }
-    var showNotificationPrompt by remember { mutableStateOf(false) }
 
     // Always show the branded splash first, independently of Firestore loading.
     LaunchedEffect(Unit) {
         delay(1700)
         splash = false
-    }
-
-    // Ask only after the app is ready; the app-owned prompt stays compact.
-    LaunchedEffect(splash, catalogueLoading) {
-        if (!splash && !catalogueLoading && Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-            !context.getSharedPreferences("playmax_settings", Context.MODE_PRIVATE)
-                .getBoolean("notification_prompt_seen", false)
-        ) {
-            showNotificationPrompt = true
-        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -564,53 +533,6 @@ fun Root() {
             }
         }
 
-        if (showNotificationPrompt) {
-            Dialog(onDismissRequest = {
-                showNotificationPrompt = false
-                context.getSharedPreferences("playmax_settings", Context.MODE_PRIVATE)
-                    .edit().putBoolean("notification_prompt_seen", true).apply()
-            }) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF191919)
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Notifications, contentDescription = null, tint = Red, modifier = Modifier.size(22.dp))
-                            Spacer(Modifier.width(9.dp))
-                            Text("Stay updated", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Spacer(Modifier.height(7.dp))
-                        Text(
-                            "Allow notifications for new movies and updates.",
-                            color = Color.LightGray,
-                            fontSize = 13.sp
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = {
-                                showNotificationPrompt = false
-                                context.getSharedPreferences("playmax_settings", Context.MODE_PRIVATE)
-                                    .edit().putBoolean("notification_prompt_seen", true).apply()
-                            }) {
-                                Text("Not now", color = Color.LightGray, fontSize = 13.sp)
-                            }
-                            TextButton(onClick = {
-                                showNotificationPrompt = false
-                                context.getSharedPreferences("playmax_settings", Context.MODE_PRIVATE)
-                                    .edit().putBoolean("notification_prompt_seen", true).apply()
-                                (context as? ComponentActivity)?.requestPermissions(
-                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301
-                                )
-                            }) {
-                                Text("Allow", color = Red, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -622,26 +544,11 @@ fun App() {
     val store = remember { Store(ctx) }
     val myList = remember { mutableStateListOf<Int>().apply { addAll(store.ids("list")) } }
     val downloads = remember { mutableStateListOf<Int>().apply { addAll(store.ids("dl")) } }
-    val reminders = remember { mutableStateListOf<Int>().apply { addAll(store.ids("reminders")) } }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var chip by rememberSaveable { mutableIntStateOf(0) }
     var detailId by rememberSaveable { mutableStateOf<Int?>(null) }
     var playReq by remember { mutableStateOf<PlayReq?>(null) }
-
-    // Open the exact uploaded movie when its notification is tapped.
-    LaunchedEffect(PushNavigation.uri) {
-        val uri = PushNavigation.uri
-        if (uri != null) {
-            val firestoreId = uri.lastPathSegment.orEmpty()
-            val movie = MOVIES.firstOrNull { it.firestoreId == firestoreId }
-            if (movie != null) {
-                tab = 0
-                detailId = movie.id
-            }
-            PushNavigation.uri = null
-        }
-    }
 
     fun toast(msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 
@@ -728,17 +635,7 @@ fun App() {
                         )
 
                         1 -> SearchScreen { detailId = it }
-                        2 -> NewHotScreen(
-                            reminders = reminders,
-                            onOpen = { detailId = it },
-                            onRemind = {
-                                if (it in reminders) {
-                                    reminders.remove(it); store.setIds("reminders", reminders.toList()); toast("Reminder removed")
-                                } else {
-                                    reminders.add(it); store.setIds("reminders", reminders.toList()); toast("Reminder saved")
-                                }
-                            }
-                        )
+                        2 -> NewHotScreen(onOpen = { detailId = it })
 
                         3 -> TitleGrid("My list", MOVIES.filter { it.id in myList }, "Add movies and series with + to see them here") { detailId = it }
                         else -> TitleGrid("Downloads", MOVIES.filter { it.id in downloads }, "Downloaded titles appear here") { detailId = it }
@@ -1376,10 +1273,9 @@ fun SearchScreen(onOpen: (Int) -> Unit) {
 }
 
 @Composable
-fun NewHotScreen(reminders: List<Int>, onOpen: (Int) -> Unit, onRemind: (Int) -> Unit) {
+fun NewHotScreen(onOpen: (Int) -> Unit) {
     val now = System.currentTimeMillis()
     val twoDaysMs = 2L * 24L * 60L * 60L * 1000L
-    // Keep New & Hot focused on one latest movie image; every uploaded title remains in Movies.
     val items = MOVIES.filter { movie ->
         !movie.series && (movie.comingSoon ||
             (movie.newHotPublishedAtMillis > 0L && now - movie.newHotPublishedAtMillis in 0L..twoDaysMs))
@@ -1390,11 +1286,9 @@ fun NewHotScreen(reminders: List<Int>, onOpen: (Int) -> Unit, onRemind: (Int) ->
             item { Text("No upcoming movies right now.", color = Grey, modifier = Modifier.padding(16.dp)) }
         }
         items(items, key = { it.firestoreId.ifBlank { it.id.toString() } }) { m ->
-            val id = m.id
-            val on = id in reminders
             Column(Modifier.padding(horizontal = 14.dp).padding(bottom = 22.dp)) {
                 Box(
-                    Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(8.dp)).background(m.color).clickable { onOpen(id) }
+                    Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(8.dp)).background(m.color).clickable { onOpen(m.id) }
                 ) {
                     val bannerArtwork = if (m.comingSoon) m.comingSoonBannerImage else m.poster
                     if (bannerArtwork.isNotEmpty()) {
@@ -1403,20 +1297,9 @@ fun NewHotScreen(reminders: List<Int>, onOpen: (Int) -> Unit, onRemind: (Int) ->
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(0.5f to Color.Transparent, 1f to Color(0xCC000000)))))
                     Text(m.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
                 }
-                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (m.comingSoon) "Coming ${m.releaseDate}" else "Recently released", color = Grey, fontSize = 12.sp)
-                        Text("${m.genre} • ${m.year}", color = Color(0xFFCCCCCC), fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
-                    }
-                    if (m.comingSoon) {
-                        Column(Modifier.clickable { onRemind(id) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                if (on) Icons.Filled.NotificationsActive else Icons.Filled.Notifications,
-                                contentDescription = null, tint = if (on) Red else Color.White
-                            )
-                            Text(if (on) "Reminder set" else "Remind me", color = if (on) Red else Color.White, fontSize = 11.sp)
-                        }
-                    }
+                Column(Modifier.padding(top = 10.dp)) {
+                    Text(if (m.comingSoon) "Coming ${m.releaseDate}" else "Recently released", color = Grey, fontSize = 12.sp)
+                    Text("${m.genre} • ${m.year}", color = Color(0xFFCCCCCC), fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
                 }
             }
         }
