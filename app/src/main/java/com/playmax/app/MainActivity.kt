@@ -2038,6 +2038,13 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                                 thumbColor = Color(0xFFE50914), activeTrackColor = Color(0xFFE50914),
                                 inactiveTrackColor = Color(0xFF777777)
                             ),
+                            thumb = {
+                                Box(
+                                    Modifier.size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFE50914))
+                                )
+                            },
                             modifier = Modifier.weight(1f).height(24.dp)
                         )
                         Text(fmt(dur), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
