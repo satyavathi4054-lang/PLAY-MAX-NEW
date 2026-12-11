@@ -1993,6 +1993,18 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         modifier = Modifier.weight(1f)
                     )
                     Icon(Icons.Filled.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.width(14.dp))
+                    IconButton(
+                        onClick = { locked = true; showCtl = false },
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.LockOpen,
+                            contentDescription = "Lock player controls",
+                            tint = Color.White,
+                            modifier = Modifier.size(25.dp)
+                        )
+                    }
                 }
 
                 // Premium PLAY MAX mark: glossy red play tile with silver lettering.
@@ -2092,12 +2104,13 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        PlayerAction(Icons.Filled.LockOpen, "Lock") { locked = true; showCtl = false }
+                        // Actions follow the supplied NetflixStyleMedia3Player controller.
                         PlayerAction(Icons.Filled.Speed, "Speed (${SPEEDS[speedIdx]}x)") {
                             speedIdx = (speedIdx + 1) % SPEEDS.size
                             player.setPlaybackSpeed(SPEEDS[speedIdx]); touch++
                         }
                         PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true }
+                        PlayerAction(Icons.Filled.Movie, "Fit / Zoom") { screenSizePanel = true }
                         PlayerAction(Icons.Filled.SkipNext, "Next Ep.") { if (!trailer) onNext() }
                         PlayerAction(Icons.Filled.Movie, "Episodes") { if (!trailer) onNext() }
                     }
