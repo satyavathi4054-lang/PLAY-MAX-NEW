@@ -1335,7 +1335,8 @@ fun DetailScreen(
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(0f to Color(0x66000000), 0.4f to Color.Transparent, 1f to Bg))))
             IconButton(
                 onClick = onBack,
-                modifier = Modifier.padding(10.dp).size(40.dp).clip(CircleShape).background(Color(0x88000000))
+                // Keep the back button below the Android status bar so it remains easy to tap.
+                modifier = Modifier.statusBarsPadding().padding(10.dp).size(40.dp).clip(CircleShape).background(Color(0x88000000))
             ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Box(
                 Modifier.align(Alignment.Center).size(64.dp).clip(CircleShape).background(Color(0x66000000))
