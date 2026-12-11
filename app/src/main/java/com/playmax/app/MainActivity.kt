@@ -599,9 +599,9 @@ fun App() {
                 val pathName = parsed.path.substringAfterLast("/", "")
                 val knownExtension = pathName.substringAfterLast(".", "")
                     .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
-                val extension = knownExtension ?: "mp4"
+                val extension = knownExtension
                 val safeTitle = movie.title.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "PLAY_MAX" }
-                val filename = if (safeTitle.endsWith(".$extension", true)) safeTitle else "$safeTitle.$extension"
+                val filename = if (extension == null) safeTitle else if (safeTitle.endsWith(".$extension", true)) safeTitle else "$safeTitle.$extension"
                 val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl))
                     .setTitle(movie.title)
                     .setDescription("PLAY MAX download")
@@ -1308,17 +1308,6 @@ private fun readDownloadState(context: Context, requestId: Long): DownloadUiStat
 @Composable
 fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) {
     val context = LocalContext.current
-    var refreshTick by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(movies.map { it.id }) {
-        while (true) {
-            refreshTick++
-            delay(900)
-        }
-    }
-    @Suppress("UNUSED_VARIABLE")
-    val refreshVersion = refreshTick
-
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Text(
             "Downloads",
@@ -1351,7 +1340,16 @@ fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) 
                 contentPadding = PaddingValues(bottom = 18.dp)
             ) {
                 items(movies, key = { it.id }) { movie ->
-                    val state = readDownloadState(context, store.downloadRequestId(movie.id))
+                    val requestId = store.downloadRequestId(movie.id)
+                    var state by remember(movie.id, requestId) { mutableStateOf(readDownloadState(context, requestId)) }
+                    LaunchedEffect(movie.id, requestId) {
+                        while (true) {
+                            state = readDownloadState(context, requestId)
+                            if (state.status == android.app.DownloadManager.STATUS_SUCCESSFUL ||
+                                state.status == android.app.DownloadManager.STATUS_FAILED) break
+                            delay(500)
+                        }
+                    }
                     val complete = state.status == android.app.DownloadManager.STATUS_SUCCESSFUL
                     val failed = state.status == android.app.DownloadManager.STATUS_FAILED
                     val percent = if (state.totalBytes > 0L) {
