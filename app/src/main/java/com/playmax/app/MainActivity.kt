@@ -88,6 +88,8 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1719,6 +1721,14 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     var adjustmentValue by remember { mutableIntStateOf(0) }
     var adjustmentTick by remember { mutableIntStateOf(0) }
     val audioManager = remember(ctx) { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    var brightnessLevel by remember { mutableStateOf(0.5f) }
+    var volumeLevel by remember { mutableStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val screenBrightness = activity.window.attributes.screenBrightness
+        brightnessLevel = if (screenBrightness < 0f) 0.5f else screenBrightness
+        val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        volumeLevel = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVolume
+    }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -1905,6 +1915,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                                 val next = (current + step * 2.2f).coerceIn(0.02f, 1f)
                                 attrs.screenBrightness = next
                                 activity.window.attributes = attrs
+                                brightnessLevel = next
                                 adjustmentLabel = "Brightness"
                                 adjustmentValue = (next * 100).toInt()
                             } else {
@@ -1912,6 +1923,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                                 val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                                 val next = (currentVolume + (step * maxVolume * 2.2f)).toInt().coerceIn(0, maxVolume)
                                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
+                                volumeLevel = next.toFloat() / maxVolume
                                 adjustmentLabel = "Volume"
                                 adjustmentValue = (next * 100f / maxVolume).toInt()
                             }
@@ -1989,9 +2001,9 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(30.dp))
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(m.title.uppercase(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(m.title.lowercase().replaceFirstChar { it.titlecase() }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         if (episode != null && !trailer) {
-                            Text("S${episode.season}:E${episode.number} • ${episode.title}", color = Color(0xFFCCCCCC), fontSize = 14.sp, maxLines = 1)
+                            Text("S${episode.season}:E${episode.number} • ${episode.title.lowercase().replaceFirstChar { it.titlecase() }}", color = Color(0xFFCCCCCC), fontSize = 14.sp, maxLines = 1)
                         }
                     }
                     IconButton(onClick = { locked = true; showCtl = false }, modifier = Modifier.size(40.dp)) {
@@ -2000,6 +2012,32 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     IconButton(onClick = { panel = true; showCtl = true; touch++ }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Filled.Tune, contentDescription = "Player settings", tint = Color.White, modifier = Modifier.size(27.dp))
                     }
+                }
+
+                // Persistent reference-style brightness and volume rails.
+                Column(
+                    Modifier.align(Alignment.CenterStart).padding(start = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(Modifier.width(8.dp).height(142.dp).clip(CircleShape).background(Color(0x66888888))) {
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .fillMaxHeight(brightnessLevel.coerceIn(0.02f, 1f))
+                            .clip(CircleShape).background(Color.White))
+                    }
+                    Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White, modifier = Modifier.size(25.dp))
+                }
+                Column(
+                    Modifier.align(Alignment.CenterEnd).padding(end = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(Modifier.width(8.dp).height(142.dp).clip(CircleShape).background(Color(0x66888888))) {
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .fillMaxHeight(volumeLevel.coerceIn(0.02f, 1f))
+                            .clip(CircleShape).background(Color.White))
+                    }
+                    Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", tint = Color.White, modifier = Modifier.size(25.dp))
                 }
 
                 // Large centred 10-second rewind / play-pause / forward controls.
