@@ -568,30 +568,29 @@ fun App() {
 
     fun toggleDownload(id: Int) {
         val movie = movieById(id)
-        fun isSupportedDownloadUrl(value: String): Boolean {
-            return runCatching {
-                val parsed = URL(value)
-                val path = parsed.path.lowercase(Locale.ROOT)
-                val mediaFile = listOf(".mp4", ".mkv", ".webm", ".mov").any { path.endsWith(it) }
-                val streamTgFile = parsed.host.equals("streamtg.org", ignoreCase = true) &&
-                    path.startsWith("/dl/")
-                mediaFile || streamTgFile
-            }.getOrDefault(false)
-        }
-        // Prefer configured download qualities, then the movie URL. StreamTG /dl links
-        // are accepted because they resolve the Telegram-hosted file on the server.
-        val directUrl = movie.downloadQualityUrls.values.firstOrNull(::isSupportedDownloadUrl)
-            ?: movie.url.takeIf(::isSupportedDownloadUrl)
-        if (directUrl == null) {
-            toast("Direct or StreamTG download link is not available for this title")
+        // Accept any valid public HTTP/HTTPS URL from the Admin app. The server
+        // must still return downloadable content; a normal web page may save as HTML.
+        fun isHttpUrl(value: String): Boolean = runCatching {
+            val parsed = URL(value.trim())
+            (parsed.protocol.equals("http", true) || parsed.protocol.equals("https", true)) &&
+                parsed.host.isNotBlank()
+        }.getOrDefault(false)
+
+        val downloadUrl = movie.downloadQualityUrls.values.firstOrNull(::isHttpUrl)
+            ?: movie.url.takeIf(::isHttpUrl)
+        if (downloadUrl == null) {
+            toast("A valid HTTP/HTTPS download link is not available")
             return
         }
         try {
-            val parsed = URL(directUrl)
-            val extension = parsed.path.substringAfterLast("/", "").substringAfterLast(".", "")
-                .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) } ?: "mp4"
-            val filename = movie.title.replace(Regex("[^A-Za-z0-9._-]"), "_") + "." + extension
-            val request = android.app.DownloadManager.Request(android.net.Uri.parse(directUrl))
+            val parsed = URL(downloadUrl)
+            val pathName = parsed.path.substringAfterLast("/", "")
+            val knownExtension = pathName.substringAfterLast(".", "")
+                .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
+            val extension = knownExtension ?: "download"
+            val safeTitle = movie.title.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "PLAY_MAX" }
+            val filename = if (safeTitle.endsWith(".$extension", true)) safeTitle else "$safeTitle.$extension"
+            val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl))
                 .setTitle(movie.title)
                 .setDescription("PLAY MAX download")
                 .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -601,7 +600,7 @@ fun App() {
             val manager = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
             manager.enqueue(request)
             if (id !in downloads) { downloads.add(id); store.setIds("dl", downloads.toList()) }
-            toast("Download started")
+            toast("Download request started")
         } catch (error: Exception) {
             toast(error.localizedMessage ?: "Could not start download")
         }
