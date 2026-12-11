@@ -2063,44 +2063,51 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             }
         }
 
-        // Controls
+        // Netflix-style playback overlay based on the supplied reference.
         AnimatedVisibility(visible = showCtl && !locked && !panel, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.fillMaxWidth().align(Alignment.TopCenter)
-                        .background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                    Text(playbackTitle, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(if (trailer) "Trailer" else m.genre, color = Color(0xFFBBBBBB), fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
-                    Icon(Icons.Filled.Cast, contentDescription = "Cast", tint = Color.White)
-                }
+                // Small red brand mark in the upper-left corner.
+                Text(
+                    "N",
+                    color = Color(0xFFE50914),
+                    fontSize = 38.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 8.dp)
+                )
 
-                Row(
-                    Modifier.align(Alignment.Center),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(48.dp)
-                ) {
-                    IconButton(onClick = { player.seekBack(); touch++ }, modifier = Modifier.size(64.dp)) {
-                        Icon(Icons.Filled.Replay10, contentDescription = "Back 10 seconds", tint = Color.White, modifier = Modifier.size(46.dp))
-                    }
-                    IconButton(
-                        onClick = { if (player.isPlaying) player.pause() else player.play(); touch++ },
-                        modifier = Modifier.size(80.dp)
+                // Episode information on the lower-left, over a subtle dark gradient.
+                if (!trailer) {
+                    Column(
+                        Modifier.align(Alignment.BottomStart)
+                            .fillMaxWidth(0.58f)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA000000))))
+                            .padding(start = 28.dp, end = 12.dp, top = 54.dp, bottom = 82.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = "Play or pause", tint = Color.White, modifier = Modifier.size(64.dp))
-                    }
-                    IconButton(onClick = { player.seekForward(); touch++ }, modifier = Modifier.size(64.dp)) {
-                        Icon(Icons.Filled.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(46.dp))
+                        Text("You're watching", color = Color(0xFFCCCCCC), fontSize = 12.sp)
+                        Text(m.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(
+                            episode?.title ?: m.title,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                        Text(
+                            if (episode != null) episode.title else m.genre,
+                            color = Color(0xFFDDDDDD),
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
                     }
                 }
 
+                // Netflix-like red timeline and remaining time.
                 Column(
-                    Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000))))
-                        .padding(horizontal = 24.dp).padding(top = 30.dp, bottom = 10.dp)
+                    Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
+                        .padding(start = 12.dp, end = 20.dp, top = 22.dp, bottom = 5.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Slider(
@@ -2112,76 +2119,74 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                                 seeking = false
                             },
                             colors = SliderDefaults.colors(
-                                thumbColor = Red, activeTrackColor = Red, inactiveTrackColor = Color(0x55FFFFFF)
+                                thumbColor = Color(0xFFE50914),
+                                activeTrackColor = Color(0xFFE50914),
+                                inactiveTrackColor = Color(0xFFAAAAAA)
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).height(28.dp)
                         )
                         Spacer(Modifier.width(12.dp))
-                        Text(fmt(dur - pos), color = Color.White, fontSize = 13.sp)
+                        Text(fmt(dur - pos), color = Color.White, fontSize = 12.sp)
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        PlayerAction(Icons.Filled.LockOpen, "Lock") { locked = true; showCtl = false }
-                        Spacer(Modifier.width(36.dp))
-                        PlayerAction(Icons.Filled.Speed, "Speed (${SPEEDS[speedIdx]}x)") {
-                            speedIdx = (speedIdx + 1) % SPEEDS.size
-                            player.setPlaybackSpeed(SPEEDS[speedIdx])
+                    Row(
+                        Modifier.fillMaxWidth().height(48.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { if (player.isPlaying) player.pause() else player.play(); touch++ }) {
+                            Icon(
+                                if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = "Play or pause",
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                        IconButton(onClick = { player.seekBack(); touch++ }) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.Replay10, contentDescription = "Back 15 seconds", tint = Color.White, modifier = Modifier.size(25.dp))
+                                Text("15", color = Color.White, fontSize = 8.sp)
+                            }
+                        }
+                        IconButton(onClick = { player.seekForward(); touch++ }) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.Forward10, contentDescription = "Forward 15 seconds", tint = Color.White, modifier = Modifier.size(25.dp))
+                                Text("15", color = Color.White, fontSize = 8.sp)
+                            }
+                        }
+                        IconButton(onClick = {
+                            val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                            val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (currentVolume + 1).coerceAtMost(maxVolume), 0)
                             touch++
+                        }) {
+                            Text("🔊", fontSize = 20.sp)
                         }
-                        Spacer(Modifier.width(28.dp))
-                        PlayerAction(Icons.Filled.Movie, "Screen Size") { screenSizePanel = !screenSizePanel; panel = false; touch++ }
-                        Spacer(Modifier.width(28.dp))
-                        PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true; screenSizePanel = false }
-                        if (!trailer) {
-                            Spacer(Modifier.width(36.dp))
-                            PlayerAction(Icons.Filled.SkipNext, "Next Ep.") { onNext() }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (episode != null) "${m.title}  S${episode.season} E${episode.number}" else playbackTitle,
+                            color = Color(0xFFE6E6E6),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1.5f),
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { panel = true }) {
+                            Text("ⓘ", color = Color.White, fontSize = 24.sp)
+                        }
+                        IconButton(onClick = { if (!trailer) onNext() }) {
+                            Icon(Icons.Filled.SkipNext, contentDescription = "Next episode", tint = Color.White, modifier = Modifier.size(25.dp))
+                        }
+                        IconButton(onClick = { screenSizePanel = !screenSizePanel; touch++ }) {
+                            Text("▣", color = Color.White, fontSize = 22.sp)
+                        }
+                        IconButton(onClick = { panel = true }) {
+                            Icon(Icons.Filled.Subtitles, contentDescription = "Audio and subtitles", tint = Color.White, modifier = Modifier.size(23.dp))
+                        }
+                        IconButton(onClick = { showCtl = false }) {
+                            Icon(Icons.Filled.Fullscreen, contentDescription = "Hide controls", tint = Color.White, modifier = Modifier.size(25.dp))
                         }
                     }
                 }
-            }
-        }
-
-        // Premium red/black glass Skip Intro card; retains the existing real seek action.
-        if (!trailer && m.introEndMs > 0L && pos < m.introEndMs && !panel && !locked) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 24.dp, bottom = if (showCtl) 150.dp else 34.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xEE260909), Color(0xE8101010))))
-                    .border(1.dp, Color(0x99FF4545), RoundedCornerShape(14.dp))
-                    .clickable {
-                        player.seekTo(m.introEndMs)
-                        pos = m.introEndMs
-                        showCtl = false
-                    }
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("SKIP INTRO", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.width(7.dp))
-                Text("»", color = Color(0xFFFF5555), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        // Premium Up Next card; preserves the existing next-episode callback.
-        if (!trailer && dur > 0 && pos > dur * 0.92 && !panel && !locked) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 24.dp, bottom = if (showCtl) 108.dp else 30.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xFFF04444), Color(0xFF8F1010))))
-                    .border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(14.dp))
-                    .clickable { onNext() }
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("UP NEXT", color = Color(0xFFFFE0E0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Text("Next Episode", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                }
-                Spacer(Modifier.width(10.dp))
-                Text("▶", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
         }
 
