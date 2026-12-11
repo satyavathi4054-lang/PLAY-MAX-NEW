@@ -1987,13 +1987,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(30.dp))
                     }
                     Text(m.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(
-                        if (episode != null) "  S${episode.season}:E${episode.number}  \"${episode.title}\"" else if (trailer) "  Trailer" else "",
-                        color = Color(0xFFE0E0E0), fontSize = 18.sp, maxLines = 1,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(Icons.Filled.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.weight(1f))
                     IconButton(
                         onClick = { locked = true; showCtl = false },
                         modifier = Modifier.size(40.dp)
@@ -2005,56 +1999,6 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             modifier = Modifier.size(25.dp)
                         )
                     }
-                }
-
-                // Premium PLAY MAX mark: glossy red play tile with silver lettering.
-                Row(
-                    Modifier.align(Alignment.TopEnd)
-                        .padding(top = 66.dp, end = 28.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xAA3A3A3A), Color(0x88202020), Color(0xAA080808))
-                            )
-                        )
-                        .border(1.dp, Color(0x99D8D8D8), RoundedCornerShape(9.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier.size(width = 23.dp, height = 23.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFFFF5A5F), Color(0xFFE50914), Color(0xFF8B0008))
-                                )
-                            )
-                            .border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(6.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Filled.PlayArrow,
-                            contentDescription = "PLAY MAX",
-                            tint = Color.White,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        "PLAY",
-                        color = Color(0xFFF2F2F2),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.5.sp
-                    )
-                    Spacer(Modifier.width(3.dp))
-                    Text(
-                        "MAX",
-                        color = Color(0xFFFF424B),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.5.sp
-                    )
                 }
 
                 // Large centred 10-second rewind / play-pause / forward controls.
@@ -2104,37 +2048,16 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Actions follow the supplied NetflixStyleMedia3Player controller.
+                        // Match the supplied NetflixStyleMedia3Player: exactly three bottom actions.
                         PlayerAction(Icons.Filled.Speed, "Speed (${SPEEDS[speedIdx]}x)") {
                             speedIdx = (speedIdx + 1) % SPEEDS.size
                             player.setPlaybackSpeed(SPEEDS[speedIdx]); touch++
                         }
                         PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true }
                         PlayerAction(Icons.Filled.Movie, "Fit / Zoom") { screenSizePanel = true }
-                        PlayerAction(Icons.Filled.SkipNext, "Next Ep.") { if (!trailer) onNext() }
-                        PlayerAction(Icons.Filled.Movie, "Episodes") { if (!trailer) onNext() }
                     }
                 }
 
-                // Skip Intro button, positioned just above the timeline on the right.
-                if (!trailer && m.introEndMs > 0L && pos < m.introEndMs) {
-                    Text(
-                        "Skip Intro",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.align(Alignment.BottomEnd)
-                            .padding(end = 28.dp, bottom = 112.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .border(2.dp, Color.White, RoundedCornerShape(4.dp))
-                            .clickable {
-                                player.seekTo(m.introEndMs)
-                                pos = m.introEndMs
-                                showCtl = false
-                            }
-                            .padding(horizontal = 18.dp, vertical = 10.dp)
-                    )
-                }
             }
         }
 
