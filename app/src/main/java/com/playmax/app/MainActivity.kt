@@ -2055,6 +2055,9 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         }
                         PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true }
                         PlayerAction(Icons.Filled.Movie, "Fit / Zoom") { screenSizePanel = true }
+                        if (episode != null && !trailer) {
+                            PlayerAction(Icons.Filled.SkipNext, "Next") { onNext() }
+                        }
                     }
                 }
 
