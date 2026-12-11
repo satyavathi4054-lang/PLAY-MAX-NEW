@@ -2183,7 +2183,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             Icon(Icons.Filled.Subtitles, contentDescription = "Audio and subtitles", tint = Color.White, modifier = Modifier.size(23.dp))
                         }
                         IconButton(onClick = { showCtl = false }) {
-                            Icon(Icons.Filled.Fullscreen, contentDescription = "Hide controls", tint = Color.White, modifier = Modifier.size(25.dp))
+                            Text("⛶", color = Color.White, fontSize = 26.sp)
                         }
                     }
                 }
