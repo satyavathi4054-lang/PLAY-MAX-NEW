@@ -1355,14 +1355,21 @@ fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) 
                             state = readDownloadState(context, requestId)
                             if (state.status == android.app.DownloadManager.STATUS_SUCCESSFUL ||
                                 state.status == android.app.DownloadManager.STATUS_FAILED) break
-                            delay(500)
+                            delay(250)
                         }
                     }
                     val complete = state.status == android.app.DownloadManager.STATUS_SUCCESSFUL
                     val failed = state.status == android.app.DownloadManager.STATUS_FAILED
-                    val percent = if (state.totalBytes > 0L) {
-                        ((state.downloadedBytes * 100L) / state.totalBytes).toInt().coerceIn(0, 100)
-                    } else 0
+                    val progressPercent = if (state.totalBytes > 0L) {
+                        (state.downloadedBytes.coerceAtLeast(0L).toDouble() * 100.0 / state.totalBytes.toDouble()).coerceIn(0.0, 100.0)
+                    } else 0.0
+                    val percent = progressPercent.toInt()
+                    val progressLabel = String.format(Locale.US, "%.1f%%", progressPercent)
+                    val downloadedLabel = if (state.downloadedBytes > 0L && state.totalBytes > 0L) {
+                        String.format(Locale.US, "%.1f / %.1f MB", state.downloadedBytes / 1_048_576.0, state.totalBytes / 1_048_576.0)
+                    } else if (state.downloadedBytes > 0L) {
+                        String.format(Locale.US, "%.1f MB downloaded", state.downloadedBytes / 1_048_576.0)
+                    } else ""
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -1385,11 +1392,11 @@ fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) 
                             val statusLabel = when {
                                 complete -> "Downloaded"
                                 failed -> "Download failed"
-                                state.status == android.app.DownloadManager.STATUS_RUNNING -> "Downloading • $percent%"
+                                state.status == android.app.DownloadManager.STATUS_RUNNING -> "Downloading • $progressLabel"
                                 else -> "Waiting to download"
                             }
                             Text(
-                                listOf(sizeLabel, statusLabel).filter { it.isNotBlank() }.joinToString(" • "),
+                                listOf(downloadedLabel, sizeLabel, statusLabel).filter { it.isNotBlank() }.distinct().joinToString(" • "),
                                 color = Color(0xFFAAAAAA),
                                 fontSize = 13.sp,
                                 maxLines = 2
@@ -1415,7 +1422,7 @@ fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) 
                                 } else if (failed) {
                                     Icon(Icons.Filled.Close, contentDescription = "Download failed", tint = Color(0xFFFF7777), modifier = Modifier.size(22.dp))
                                 } else {
-                                    Text(if (state.status == android.app.DownloadManager.STATUS_RUNNING) "$percent%" else "…", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (state.status == android.app.DownloadManager.STATUS_RUNNING) progressLabel else "…", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             IconButton(
