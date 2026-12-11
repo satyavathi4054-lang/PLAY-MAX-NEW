@@ -2090,7 +2090,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         PlayerAction(Icons.Filled.Lock, "Lock") { locked = true; showCtl = false }
                         PlayerAction(Icons.Filled.Movie, "Fit / Zoom") { screenSizePanel = true; touch++ }
                         if (episode != null && !trailer) {
-                            PlayerAction(Icons.Filled.SkipNext, "Next") { onNext() }
+                            PlayerAction(Icons.Filled.SkipNext, "Next Ep.") { onNext() }
                         }
                     }
                 }
