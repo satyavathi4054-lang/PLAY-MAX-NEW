@@ -375,6 +375,11 @@ class Store(ctx: Context) {
         sp.edit().putString(key, v.joinToString(",")).apply()
     }
 
+    fun downloadRequestId(movieId: Int): Long = sp.getLong("download_request_$movieId", -1L)
+    fun saveDownloadRequestId(movieId: Int, requestId: Long) {
+        sp.edit().putLong("download_request_$movieId", requestId).apply()
+    }
+
     fun pos(id: Int): Long = pos(id.toString())
     fun dur(id: Int): Long = dur(id.toString())
     fun pos(key: String): Long = sp.getLong("pos$key", 0L)
@@ -596,9 +601,14 @@ fun App() {
                 .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
-                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, filename)
+                .setMimeType("video/*")
+                .setDestinationInExternalPublicDir(
+                    android.os.Environment.DIRECTORY_MOVIES,
+                    "PLAY MAX/$filename"
+                )
             val manager = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-            manager.enqueue(request)
+            val requestId = manager.enqueue(request)
+            store.saveDownloadRequestId(id, requestId)
             if (id !in downloads) { downloads.add(id); store.setIds("dl", downloads.toList()) }
             toast("Download request started")
         } catch (error: Exception) {
@@ -674,7 +684,10 @@ fun App() {
                         2 -> NewHotScreen(onOpen = { detailId = it })
 
                         3 -> TitleGrid("My list", MOVIES.filter { it.id in myList }, "Add movies and series with + to see them here") { detailId = it }
-                        else -> TitleGrid("Downloads", MOVIES.filter { it.id in downloads }, "Downloaded titles appear here") { detailId = it }
+                        else -> DownloadsScreen(
+                            movies = MOVIES.filter { it.id in downloads },
+                            store = store
+                        )
                     }
                 }
                 BottomNav(tab) { tab = it }
@@ -1246,6 +1259,146 @@ fun HomeScreen(
 }
 
 // ---------------------------------------------------------------- search, my list, downloads, new & hot
+
+private data class DownloadUiState(
+    val status: Int = android.app.DownloadManager.STATUS_PENDING,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = -1L,
+    val reason: Int = 0
+)
+
+private fun readDownloadState(context: Context, requestId: Long): DownloadUiState {
+    if (requestId < 0L) return DownloadUiState()
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+    val query = android.app.DownloadManager.Query().setFilterById(requestId)
+    return try {
+        manager.query(query)?.use { cursor ->
+            if (!cursor.moveToFirst()) return DownloadUiState(
+                status = android.app.DownloadManager.STATUS_FAILED
+            )
+            DownloadUiState(
+                status = cursor.getInt(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS)),
+                downloadedBytes = cursor.getLong(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
+                totalBytes = cursor.getLong(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
+                reason = cursor.getInt(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_REASON))
+            )
+        } ?: DownloadUiState()
+    } catch (_: Exception) {
+        DownloadUiState(status = android.app.DownloadManager.STATUS_FAILED)
+    }
+}
+
+@Composable
+fun DownloadsScreen(movies: List<Movie>, store: Store) {
+    val context = LocalContext.current
+    var refreshTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(movies.map { it.id }) {
+        while (true) {
+            refreshTick++
+            delay(900)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Text(
+            "Downloads",
+            color = Color.White,
+            fontSize = 25.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 22.dp)
+        )
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF1C1C1C)).padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Smart Downloads", color = Color(0xFFE5E5E5), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(7.dp))
+            Text("• On", color = Color(0xFFAAAAAA), fontSize = 15.sp)
+        }
+
+        if (movies.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    "Downloaded titles appear here",
+                    color = Color(0xFF888888),
+                    fontSize = 15.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 18.dp)
+            ) {
+                items(movies, key = { it.id }) { movie ->
+                    val state = readDownloadState(context, store.downloadRequestId(movie.id))
+                    val complete = state.status == android.app.DownloadManager.STATUS_SUCCESSFUL
+                    val failed = state.status == android.app.DownloadManager.STATUS_FAILED
+                    val percent = if (state.totalBytes > 0L) {
+                        ((state.downloadedBytes * 100L) / state.totalBytes).toInt().coerceIn(0, 100)
+                    } else 0
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AsyncImage(
+                            model = movie.poster,
+                            contentDescription = movie.title,
+                            modifier = Modifier.size(width = 112.dp, height = 82.dp).clip(RoundedCornerShape(9.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                        Column(
+                            Modifier.weight(1f).padding(start = 15.dp, end = 10.dp),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(movie.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                            Spacer(Modifier.height(5.dp))
+                            val sizeLabel = if (state.totalBytes > 0L) {
+                                String.format(Locale.US, "%.2f GB", state.totalBytes / 1_073_741_824.0)
+                            } else movie.length
+                            val statusLabel = when {
+                                complete -> "Downloaded"
+                                failed -> "Download failed"
+                                state.status == android.app.DownloadManager.STATUS_RUNNING -> "Downloading • $percent%"
+                                else -> "Waiting to download"
+                            }
+                            Text(
+                                listOf(sizeLabel, statusLabel).filter { it.isNotBlank() }.joinToString(" • "),
+                                color = Color(0xFFAAAAAA),
+                                fontSize = 13.sp,
+                                maxLines = 2
+                            )
+                            if (!complete && !failed && state.status == android.app.DownloadManager.STATUS_RUNNING) {
+                                Spacer(Modifier.height(8.dp))
+                                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF444444))) {
+                                    Box(
+                                        Modifier.fillMaxWidth(percent / 100f).height(4.dp)
+                                            .clip(RoundedCornerShape(4.dp)).background(Red)
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            Modifier.size(42.dp).clip(CircleShape)
+                                .background(if (complete) Color(0xFF183B27) else Color(0xFF242424)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (complete) {
+                                Icon(Icons.Filled.Check, contentDescription = "Downloaded", tint = Color(0xFF55D887), modifier = Modifier.size(25.dp))
+                            } else if (failed) {
+                                Icon(Icons.Filled.Close, contentDescription = "Download failed", tint = Color(0xFFFF7777), modifier = Modifier.size(22.dp))
+                            } else {
+                                Text(if (state.status == android.app.DownloadManager.STATUS_RUNNING) "$percent%" else "…", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF222222)))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun TitleGrid(title: String, list: List<Movie>, empty: String, onOpen: (Int) -> Unit) {
