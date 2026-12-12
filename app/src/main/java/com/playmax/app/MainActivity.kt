@@ -615,21 +615,33 @@ private fun qualityRank(entry: Pair<String, String>): Int = when (entry.first) {
 
 private suspend fun fetchPlayMaxContentLength(url: String, headers: Map<String, String>): Long? =
     withContext(Dispatchers.IO) {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "HEAD"
-            instanceFollowRedirects = true
-            connectTimeout = 8000
-            readTimeout = 8000
-            headers.forEach { (name, value) -> setRequestProperty(name, value) }
+        fun requestLength(method: String): Long? {
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                instanceFollowRedirects = true
+                connectTimeout = 8000
+                readTimeout = 8000
+                headers.forEach { (name, value) -> setRequestProperty(name, value) }
+                if (method == "GET") setRequestProperty("Range", "bytes=0-0")
+            }
+            return try {
+                val status = connection.responseCode
+                if (status !in 200..299) return null
+                if (method == "GET") {
+                    val contentRange = connection.getHeaderField("Content-Range").orEmpty()
+                    Regex("/(\\d+)$").find(contentRange)?.groupValues?.get(1)?.toLongOrNull()
+                        ?: connection.getHeaderFieldLong("Content-Length", -1L).takeIf { it > 0L }
+                } else {
+                    connection.getHeaderFieldLong("Content-Length", -1L).takeIf { it > 0L }
+                }
+            } catch (_: Exception) {
+                null
+            } finally {
+                connection.disconnect()
+            }
         }
-        try {
-            val status = connection.responseCode
-            connection.getHeaderFieldLong("Content-Length", -1L).takeIf { status in 200..299 && it > 0L }
-        } catch (_: Exception) {
-            null
-        } finally {
-            connection.disconnect()
-        }
+
+        requestLength("HEAD") ?: requestLength("GET")
     }
 
 private fun formatDownloadSize(bytes: Long): String = when {
