@@ -114,12 +114,12 @@ func playMaxTrackName(originalName, languageLabel string) string {
 		details := strings.TrimSpace(name[index:])
 		details = strings.TrimLeft(details, " -_:.")
 		if details != "" {
-			return "PLAY MAX - " + details
+			return "Pay Max - " + details
 		}
 	}
 	// If the source track has no usable display title, use only the
 	// explicitly declared language; do not guess codec or bitrate details.
-	return "PLAY MAX - " + languageLabel
+	return "Pay Max - " + languageLabel
 }
 
 func playMaxLanguageLabel(language string) string {
