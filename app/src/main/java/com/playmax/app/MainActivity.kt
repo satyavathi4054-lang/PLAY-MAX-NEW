@@ -2668,7 +2668,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         Box(Modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = showCtl && !locked && !panel && !screenSizePanel,
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = 14.dp)
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 22.dp, bottom = 62.dp)
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -2684,7 +2684,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             }
             AnimatedVisibility(
                 visible = showCtl && !locked && !panel && !screenSizePanel,
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 22.dp, bottom = 62.dp)
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
