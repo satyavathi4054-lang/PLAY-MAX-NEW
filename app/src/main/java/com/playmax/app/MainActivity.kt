@@ -769,10 +769,14 @@ fun App() {
                     .replace(Regex("\\s+"), " ").trim(' ', '-', '_', '.').ifBlank { movie.title.trim().ifBlank { "Movie" } }
                 val safeBaseName = cleanedBaseName.replace(Regex("[^A-Za-z0-9 ._-]"), "_").replace(Regex("\\s+"), " ").trim()
                 val taggedBaseName = if (safeBaseName.endsWith("- PLAY MAX", true)) safeBaseName else "$safeBaseName - PLAY MAX"
+                // Preserve the actual supported video container extension when it is advertised by the source.
+                val sourceExtension = (sourceName ?: parsed.path.substringAfterLast("/", ""))
+                    .substringAfterLast('.', "").lowercase(Locale.US)
+                val videoExtension = if (sourceExtension in setOf("mkv", "mp4")) sourceExtension else "mkv"
                 val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl)).setTitle(movie.title)
                     .setDescription("PLAY MAX download").setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setAllowedOverMetered(true).setAllowedOverRoaming(false).setMimeType("video/*")
-                    .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_MOVIES, "PLAY MAX/$taggedBaseName.mkv")
+                    .setAllowedOverMetered(true).setAllowedOverRoaming(false).setMimeType(if (videoExtension == "mp4") "video/mp4" else "video/x-matroska")
+                    .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_MOVIES, "PLAY MAX/$taggedBaseName.$videoExtension")
                 headers.forEach { (name, value) -> request.addRequestHeader(name, value) }
                 val requestId = (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager).enqueue(request)
                 store.saveDownloadRequestId(id, requestId)
