@@ -1,5 +1,7 @@
 package mkvbridge
 
+// These unit tests cover the brand/language normalization used by the Android bridge.
+
 import "testing"
 
 func TestPlayMaxTrackNameUsesSingleBrandAndLanguage(t *testing.T) {
