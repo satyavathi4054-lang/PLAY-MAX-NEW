@@ -152,6 +152,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -632,6 +633,7 @@ fun App() {
     var detailId by rememberSaveable { mutableStateOf<Int?>(null) }
     var playReq by remember { mutableStateOf<PlayReq?>(null) }
     var downloadQualityMovieId by remember { mutableStateOf<Int?>(null) }
+    var selectedDownloadQuality by remember { mutableStateOf<String?>(null) }
 
     fun toast(msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 
@@ -868,33 +870,96 @@ fun App() {
                 if (isValidDownloadHttpUrl(entry.second)) quality to entry.second.trim() else null
             }.distinctBy { it.first }.sortedByDescending { qualityRank(it) }
             val options = validQualityLinks.map { Triple(it.first, it.second, true) }
-            Dialog(onDismissRequest = { downloadQualityMovieId = null }) {
-                Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF202020)) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Select Download Quality", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Choose an available version", color = Grey, fontSize = 13.sp)
-                        if (options.isEmpty()) {
-                            Text("No download links are available.", color = Grey, fontSize = 14.sp)
-                        } else {
-                            options.forEach { (label, url, isExplicitQuality) ->
-                                Row(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF303030))
-                                        .clickable {
-                                            downloadQualityMovieId = null
-                                            toggleDownload(qualityMovieId, url, normalizeDownloadQuality(label))
-                                        }.padding(horizontal = 14.dp, vertical = 15.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(label.uppercase(Locale.ROOT), color = Color.White, fontWeight = FontWeight.Bold)
-                                        Text("Direct download link", color = Grey, fontSize = 11.sp)
+            Dialog(
+                onDismissRequest = { downloadQualityMovieId = null; selectedDownloadQuality = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                        color = Color(0xFF1C1C1C)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Box(Modifier.width(54.dp).height(5.dp).clip(RoundedCornerShape(50)).background(Color(0xFF666666)))
+                            }
+                            Spacer(Modifier.height(28.dp))
+                            Text("Download Quality", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Select download quality for ${qualityMovie.title}", color = Color(0xFFBDBDBD), fontSize = 15.sp)
+                            Spacer(Modifier.height(18.dp))
+                            if (options.isEmpty()) {
+                                Text("No download links are available.", color = Grey, fontSize = 14.sp, modifier = Modifier.padding(vertical = 20.dp))
+                            } else {
+                                options.forEachIndexed { index, (label, url, _) ->
+                                    val quality = normalizeDownloadQuality(label) ?: label
+                                    val selected = (selectedDownloadQuality ?: options.firstOrNull()?.first)?.let { normalizeDownloadQuality(it) ?: it } == quality
+                                    val displayName = when (quality) {
+                                        "480p" -> "Standard (SD)"
+                                        "720p" -> "High (HD)"
+                                        "1080p" -> "Full HD (1080p)"
+                                        else -> label
                                     }
-                                    Icon(Icons.Filled.Download, contentDescription = "Download $label", tint = Red)
+                                    val description = when (quality) {
+                                        "480p" -> "Saves storage, downloads fastest"
+                                        "720p" -> "Recommended balance"
+                                        "1080p" -> "Best picture quality"
+                                        else -> "Available download quality"
+                                    }
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { selectedDownloadQuality = quality }
+                                            .padding(vertical = 13.dp, horizontal = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            Modifier.size(30.dp).border(
+                                                width = if (selected) 0.dp else 2.dp,
+                                                color = if (selected) Red else Color(0xFF999999),
+                                                shape = CircleShape
+                                            ).background(if (selected) Red else Color.Transparent, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(19.dp))
+                                        }
+                                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                            Text(displayName, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(description, color = Color(0xFFBDBDBD), fontSize = 14.sp)
+                                        }
+                                    }
+                                    if (index != options.lastIndex) Spacer(Modifier.height(2.dp))
                                 }
                             }
-                        }
-                        TextButton(onClick = { downloadQualityMovieId = null }, modifier = Modifier.align(Alignment.End)) {
-                            Text("CANCEL", color = Color.White)
+                            Spacer(Modifier.height(24.dp))
+                            val activeQuality = selectedDownloadQuality ?: options.firstOrNull()?.first?.let { normalizeDownloadQuality(it) ?: it }
+                            val selectedEntry = options.firstOrNull { (key, _, _) -> (normalizeDownloadQuality(key) ?: key) == activeQuality }
+                            androidx.compose.material3.Button(
+                                onClick = {
+                                    if (selectedEntry != null) {
+                                        downloadQualityMovieId = null
+                                        selectedDownloadQuality = null
+                                        toggleDownload(qualityMovieId, selectedEntry.second, normalizeDownloadQuality(selectedEntry.first))
+                                    }
+                                },
+                                enabled = selectedEntry != null,
+                                modifier = Modifier.fillMaxWidth().height(56.dp),
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Red, disabledContainerColor = Color(0xFF555555)),
+                                shape = RoundedCornerShape(7.dp)
+                            ) {
+                                Text("Download", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            }
+                            TextButton(
+                                onClick = { downloadQualityMovieId = null; selectedDownloadQuality = null },
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                            ) {
+                                Text("Cancel", color = Color(0xFFBDBDBD), fontSize = 16.sp)
+                            }
                         }
                     }
                 }
