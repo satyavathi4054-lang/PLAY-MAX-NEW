@@ -787,9 +787,10 @@ fun App() {
                 val quality = normalizeDownloadQuality(entry.key) ?: return@mapNotNull null
                 if (isValidDownloadHttpUrl(entry.value)) quality to entry.value.trim() else null
             }.distinctBy { it.first }.sortedByDescending { qualityRank(it) }
-            val streamIsValid = isValidDownloadHttpUrl(qualityMovie.url)
+            val fallbackStreamUrl = if (qualityMovie.series) qualityMovie.episodes.firstOrNull { isValidDownloadHttpUrl(it.url) }?.url.orEmpty() else qualityMovie.url
+            val streamIsValid = isValidDownloadHttpUrl(fallbackStreamUrl)
             val options = if (validQualityLinks.isNotEmpty()) validQualityLinks.map { Triple(it.first, it.second, true) }
-                else if (streamIsValid) listOf(Triple("Streaming link", qualityMovie.url.trim(), false)) else emptyList()
+                else if (streamIsValid) listOf(Triple("Streaming link", fallbackStreamUrl.trim(), false)) else emptyList()
             Dialog(onDismissRequest = { downloadQualityMovieId = null }) {
                 Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF202020)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
