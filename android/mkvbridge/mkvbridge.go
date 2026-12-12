@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/gravity-zero/mkvgo/matroska"
 )
@@ -115,6 +116,27 @@ func playMaxTrackName(_ string, languageLabel string) string {
 	// Replace every source title/channel/uploader label with exactly one
 	// PLAY MAX brand and one language. Never append codec or duplicate language text.
 	return "Pay Max - " + strings.TrimSpace(languageLabel)
+}
+
+func playMaxLanguageFromTrackName(name string) string {
+	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
+		return !unicode.IsLetter(r)
+	})
+	for _, word := range words {
+		switch word {
+		case "telugu":
+			return "Telugu"
+		case "tamil":
+			return "Tamil"
+		case "hindi":
+			return "Hindi"
+		case "malayalam":
+			return "Malayalam"
+		case "kannada":
+			return "Kannada"
+		}
+	}
+	return ""
 }
 
 func playMaxLanguageLabel(language string) string {
