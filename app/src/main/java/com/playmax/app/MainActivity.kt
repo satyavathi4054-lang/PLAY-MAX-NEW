@@ -596,28 +596,28 @@ fun App() {
                 toast("Preparing download…")
                 val (downloadUrl, headers) = resolvePlayMaxStream(sourceUrl)
                 val parsed = URL(downloadUrl)
-                val pathName = parsed.path.substringAfterLast("/", "")
-                val knownExtension = pathName.substringAfterLast(".", "")
-                    .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
-                val titleExtension = movie.title.substringAfterLast(".", "")
-                    .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
-                // Stream pages may hide the real filename extension; this download is an MKV workflow, so keep the saved file recognizable by media players.
-                val extension = knownExtension ?: titleExtension ?: "mkv"
-                val safeTitle = movie.title.replace(Regex("[^A-Za-z0-9 ._-]"), "_").trim().ifBlank { "PLAY_MAX" }
-                val baseName = if (extension != null && safeTitle.endsWith(".$extension", true)) {
-                    safeTitle.dropLast(extension.length + 1)
-                } else {
-                    safeTitle
-                }
-                val qualityLabel = selectedDownload?.key?.trim().orEmpty()
-                val languageLabel = movie.langs.firstOrNull()?.trim().orEmpty()
-                val technicalDetails = listOf(languageLabel, qualityLabel, movie.audioChannels.trim())
-                    .filter { it.isNotBlank() }
-                    .distinctBy { it.lowercase(Locale.ROOT) }
-                    .filterNot { detail -> baseName.contains(detail, ignoreCase = true) }
-                val detailedBaseName = (listOf(baseName) + technicalDetails).joinToString(" - ")
-                val taggedBaseName = if (detailedBaseName.endsWith(" - PLAY MAX", true)) detailedBaseName else "$detailedBaseName - PLAY MAX"
-                val filename = if (extension == null) taggedBaseName else "$taggedBaseName.$extension"
+                // Prefer the real source filename sent by the host (Content-Disposition),
+                // because movie.title often contains only the catalogue title, not the release details.
+                val sourceName = fetchPlayMaxSourceFilename(downloadUrl, headers)
+                    ?: parsed.path.substringAfterLast("/", "").takeIf { it.contains('.') }
+                val rawBaseName = (sourceName ?: movie.title).substringBeforeLast('.', (sourceName ?: movie.title))
+                val cleanedBaseName = rawBaseName
+                    .replace(Regex("(?i)https?://\\S+|www\\.\\S+"), " ")
+                    .replace(Regex("(?i)\\b[a-z0-9-]+\\.(com|net|org|in|io|to)\\b"), " ")
+                    .replace(Regex("(?i)@[A-Za-z0-9_]+"), " ")
+                    .replace(Regex("(?i)\\b\\d+(?:\\.\\d+)?\\s*(GB|GiB|MB|MiB)\\b"), " ")
+                    .replace(Regex("[\\[\\]{}()]")) { it.value }
+                    .replace(Regex("\\s+[-_.]\\s*$"), "")
+                    .replace(Regex("\\s+"), " ")
+                    .trim(' ', '-', '_', '.')
+                    .ifBlank { movie.title.trim().ifBlank { "Movie" } }
+                val safeBaseName = cleanedBaseName
+                    .replace(Regex("[^A-Za-z0-9 ._-]"), "_")
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                val taggedBaseName = if (safeBaseName.endsWith("- PLAY MAX", true)) safeBaseName else "$safeBaseName - PLAY MAX"
+                // This feature is specifically for MKV downloads; always publish a recognizable .mkv filename.
+                val filename = "$taggedBaseName.mkv"
                 val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl))
                     .setTitle(movie.title)
                     .setDescription("PLAY MAX download")
@@ -1726,6 +1726,41 @@ fun PersonItem(p: Person) {
 
 // ---------------------------------------------------------------- player
 
+
+
+/** Reads the source's advertised filename without downloading the media body. */
+private suspend fun fetchPlayMaxSourceFilename(url: String, headers: Map<String, String>): String? =
+    withContext(Dispatchers.IO) {
+        fun filenameFrom(connection: HttpURLConnection): String? {
+            val disposition = connection.getHeaderField("Content-Disposition").orEmpty()
+            val encoded = Regex("(?i)filename\\*=UTF-8''([^;]+)").find(disposition)?.groupValues?.getOrNull(1)
+            val plain = Regex("(?i)filename\\s*=\\s*\\\"?([^;\\\"]+)").find(disposition)?.groupValues?.getOrNull(1)
+            val value = encoded ?: plain ?: return null
+            return runCatching { java.net.URLDecoder.decode(value.trim().trim('"'), "UTF-8") }
+                .getOrNull()?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+        }
+        var result: String? = null
+        for (method in listOf("HEAD", "GET")) {
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                instanceFollowRedirects = true
+                connectTimeout = 10000
+                readTimeout = 10000
+                setRequestProperty("Range", "bytes=0-0")
+                headers.forEach { (name, value) -> setRequestProperty(name, value) }
+            }
+            try {
+                val status = connection.responseCode
+                if (status in 200..299 || status == 206) result = filenameFrom(connection)
+                if (result != null) break
+            } catch (_: Exception) {
+                // Try the next lightweight header request; the actual download remains untouched.
+            } finally {
+                connection.disconnect()
+            }
+        }
+        result
+    }
 
 // Resolve direct media URLs and common video-host wrapper pages.
 // Host-specific formats can be added here without changing the Admin App.
