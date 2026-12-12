@@ -41,3 +41,23 @@ func TestPlayMaxLanguageLabelUsesExplicitSupportedCodes(t *testing.T) {
 		})
 	}
 }
+
+func TestPlayMaxLanguageFromTrackNameUsesOnlyExplicitLanguageTokens(t *testing.T) {
+	tests := map[string]string{
+		"@MoviesU2 - Telugu": "Telugu",
+		"@MoviesU2 - Tamil": "Tamil",
+		"@MoviesU2 - Hindi": "Hindi",
+		"@MoviesU2 - Malayalam": "Malayalam",
+		"@MoviesU2 - Kannada": "Kannada",
+		"MoviesU2 - Unknown": "",
+		"Teluguish": "",
+		"Uploader - English": "",
+	}
+	for input, want := range tests {
+		t.Run(input, func(t *testing.T) {
+			if got := playMaxLanguageFromTrackName(input); got != want {
+				t.Fatalf("playMaxLanguageFromTrackName(%q) = %q, want %q", input, got, want)
+			}
+		})
+	}
+}
