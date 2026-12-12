@@ -115,7 +115,7 @@ func RenameAudioTrackTitles(path string) (string, error) {
 func playMaxTrackName(_ string, languageLabel string, channelLayout string) string {
 	// Use one consistent brand and preserve the channel layout so duplicate
 	// language tracks (for example Telugu stereo and Telugu 5.1) remain distinct.
-	label := "Play Max " + strings.TrimSpace(languageLabel)
+	label := "PLAY MAX - " + strings.TrimSpace(languageLabel)
 	switch strings.ToLower(strings.TrimSpace(channelLayout)) {
 	case "mono":
 		return label + " - 1.0"
