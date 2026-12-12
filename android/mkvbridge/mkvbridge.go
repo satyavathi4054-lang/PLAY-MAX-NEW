@@ -113,9 +113,11 @@ func RenameAudioTrackTitles(path string) (string, error) {
 }
 
 func playMaxTrackName(_ string, languageLabel string, channelLayout string) string {
-	// Use one consistent brand and preserve the channel layout so duplicate
-	// language tracks (for example Telugu stereo and Telugu 5.1) remain distinct.
-	label := "PLAY MAX - " + strings.TrimSpace(languageLabel)
+	// VLC and other players append the Matroska language metadata to the
+	// displayed track title. Keep the language out of TrackName so it appears
+	// only once in the player UI; channel layout still distinguishes tracks.
+	_ = languageLabel
+	label := "PLAY MAX"
 	switch strings.ToLower(strings.TrimSpace(channelLayout)) {
 	case "mono":
 		return label + " - 1.0"
