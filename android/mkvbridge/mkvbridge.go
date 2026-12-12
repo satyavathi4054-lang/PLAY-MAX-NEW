@@ -33,7 +33,7 @@ func RenameAudioTrackTitles(path string) (string, error) {
 			lang = track.Language
 		}
 		if label := playMaxLanguageLabel(lang); label != "" {
-			expected[i] = "PLAY MAX " + label
+			expected[i] = playMaxTrackName(track.Name, label)
 		}
 	}
 	if len(expected) == 0 {
@@ -102,6 +102,24 @@ func RenameAudioTrackTitles(path string) (string, error) {
 		return "", fmt.Errorf("atomic replacement failed; original download was left unchanged: %w", err)
 	}
 	return fmt.Sprintf("Updated %d audio track title(s).", len(expected)), nil
+}
+
+func playMaxTrackName(originalName, languageLabel string) string {
+	// Replace the source channel/studio branding before the language with
+	// PLAY MAX, while retaining the language and technical details that follow.
+	name := strings.TrimSpace(originalName)
+	lower := strings.ToLower(name)
+	label := strings.ToLower(languageLabel)
+	if index := strings.Index(lower, label); index >= 0 {
+		details := strings.TrimSpace(name[index:])
+		details = strings.TrimLeft(details, " -_:.")
+		if details != "" {
+			return "PLAY MAX - " + details
+		}
+	}
+	// If the source track has no usable display title, use only the
+	// explicitly declared language; do not guess codec or bitrate details.
+	return "PLAY MAX - " + languageLabel
 }
 
 func playMaxLanguageLabel(language string) string {
