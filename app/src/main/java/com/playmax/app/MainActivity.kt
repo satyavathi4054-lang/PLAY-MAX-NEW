@@ -2812,8 +2812,8 @@ private fun langName(f: Format): String {
 private fun audioLabel(f: Format): String {
     val language = langName(f)
     val brand = when (language) {
-        "Telugu", "Tamil", "Hindi", "Malayalam", "Kannada" -> "PLAY MAX - $language"
-        else -> language
+        "Telugu", "Tamil", "English", "Hindi", "Malayalam", "Kannada" -> "Play Max $language"
+        else -> "Play Max $language"
     }
     val channels = when (f.channelCount) {
         1 -> "1.0"
@@ -2830,8 +2830,8 @@ private fun subtitleLabel(f: Format): String {
     // Use the parsed language only; unknown tracks receive a neutral PLAY MAX label.
     val language = langName(f)
     return when (language) {
-        "Telugu", "Tamil", "English", "Hindi", "Malayalam", "Kannada" -> "PLAY MAX - $language"
-        else -> "PLAY MAX - Subtitle"
+        "Telugu", "Tamil", "English", "Hindi", "Malayalam", "Kannada" -> "Play Max $language"
+        else -> "Play Max Subtitle"
     }
 }
 
