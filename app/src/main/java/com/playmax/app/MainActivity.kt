@@ -905,10 +905,10 @@ fun App() {
                     }
                     matchingEntry?.let { entry -> entry.key to entry.value }
                 }
-            } else qualityMovie.downloadQualityUrls.entries.toList()
+            } else qualityMovie.downloadQualityUrls.entries.map { it.key to it.value }
             val validQualityLinks = qualityEntries.mapNotNull { entry ->
-                val quality = normalizeDownloadQuality(entry.key) ?: return@mapNotNull null
-                if (isValidDownloadHttpUrl(entry.value)) quality to entry.value.trim() else null
+                val quality = normalizeDownloadQuality(entry.first) ?: return@mapNotNull null
+                if (isValidDownloadHttpUrl(entry.second)) quality to entry.second.trim() else null
             }.distinctBy { it.first }.sortedByDescending { qualityRank(it) }
             val fallbackStreamUrl = if (qualityMovie.series) qualityMovie.episodes.firstOrNull { isValidDownloadHttpUrl(it.url) }?.url.orEmpty() else qualityMovie.url
             val streamIsValid = isValidDownloadHttpUrl(fallbackStreamUrl)
