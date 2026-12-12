@@ -20,3 +20,21 @@ func TestPlayMaxTrackNameUsesSingleBrandAndLanguage(t *testing.T) {
 		})
 	}
 }
+
+func TestPlayMaxLanguageLabelUsesExplicitSupportedCodes(t *testing.T) {
+	tests := map[string]string{
+		"tel": "Telugu", "te": "Telugu", "te-IN": "Telugu",
+		"tam": "Tamil", "ta": "Tamil", "ta-IN": "Tamil",
+		"hin": "Hindi", "hi": "Hindi", "hi-IN": "Hindi",
+		"mal": "Malayalam", "ml": "Malayalam", "ml-IN": "Malayalam",
+		"kan": "Kannada", "kn": "Kannada", "kn-IN": "Kannada",
+		"eng": "", "und": "", "": "",
+	}
+	for input, want := range tests {
+		t.Run(input, func(t *testing.T) {
+			if got := playMaxLanguageLabel(input); got != want {
+				t.Fatalf("playMaxLanguageLabel(%q) = %q, want %q", input, got, want)
+			}
+		})
+	}
+}
