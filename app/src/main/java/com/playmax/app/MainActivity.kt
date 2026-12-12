@@ -2068,6 +2068,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
+    var autoAudioSelectionDone by remember(streamUrl) { mutableStateOf(false) }
     var showCtl by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(false) }
@@ -2149,6 +2150,21 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             }
             player.release()
         }
+    }
+
+    // Prefer Telugu once when this media item's audio tracks become available.
+    // The one-shot flag prevents later track updates from overriding a manual choice.
+    LaunchedEffect(streamUrl, tracks) {
+        if (autoAudioSelectionDone) return@LaunchedEffect
+        val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (audioGroups.isEmpty()) return@LaunchedEffect
+        val teluguTrack = audioGroups.asSequence()
+            .flatMap { group -> (0 until group.length).asSequence().map { index -> group to index } }
+            .firstOrNull { (group, index) ->
+                group.isTrackSupported(index) && isTeluguAudio(group.getTrackFormat(index))
+            }
+        autoAudioSelectionDone = true
+        if (teluguTrack != null) player.pick(teluguTrack.first, teluguTrack.second)
     }
 
     LaunchedEffect(player) {
@@ -2513,6 +2529,8 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         // Audio, subtitles, quality
         if (panel) {
             val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                .flatMap { group -> (0 until group.length).map { index -> Triple(group, index, group.getTrackFormat(index)) } }
+                .sortedBy { (_, _, format) -> if (isTeluguAudio(format)) 0 else 1 }
             val text = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
             Box(Modifier.fillMaxSize().background(Color(0xF0000000)).clickable(enabled = false) {}) {
                 Column(
@@ -2530,19 +2548,17 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                             PanelHeader("Audio")
                             if (audio.isEmpty()) PanelOption("Default", true) {}
-                            audio.forEach { g ->
-                                for (i in 0 until g.length) {
-                                    val supported = g.isTrackSupported(i)
-                                    val label = audioLabel(g.getTrackFormat(i))
-                                    PanelOption(
-                                        if (supported) label else "$label (Not supported on this device)",
-                                        g.isTrackSelected(i),
-                                        enabled = supported
-                                    ) {
-                                        if (supported) {
-                                            player.pick(g, i)
-                                            panel = false
-                                        }
+                            audio.forEach { (g, i, format) ->
+                                val supported = g.isTrackSupported(i)
+                                val label = audioLabel(format)
+                                PanelOption(
+                                    if (supported) label else "$label (Not supported on this device)",
+                                    g.isTrackSelected(i),
+                                    enabled = supported
+                                ) {
+                                    if (supported) {
+                                        player.pick(g, i)
+                                        panel = false
                                     }
                                 }
                             }
@@ -2625,6 +2641,13 @@ private fun ExoPlayer.pick(group: Tracks.Group, index: Int) {
         .setTrackTypeDisabled(group.type, false)
         .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))
         .build()
+}
+
+private fun isTeluguAudio(f: Format): Boolean {
+    val code = f.language.orEmpty().trim().lowercase(Locale.ROOT)
+        .substringBefore('-').substringBefore('_')
+    if (code == "te" || code == "tel") return true
+    return f.label.orEmpty().contains("Telugu", ignoreCase = true)
 }
 
 private fun langName(f: Format): String {
