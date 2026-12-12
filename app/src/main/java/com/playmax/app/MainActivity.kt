@@ -920,7 +920,7 @@ fun App() {
                 if (isValidDownloadHttpUrl(entry.second)) quality to entry.second.trim() else null
             }.distinctBy { it.first }.sortedBy { qualityRank(it) }
             val options = validQualityLinks.map { Triple(it.first, it.second, true) }
-            LaunchedEffect(qualityMovieId) {
+            LaunchedEffect(qualityMovieId, options) {
                 qualityFileSizes = emptyMap()
                 val measured = mutableMapOf<String, Long>()
                 for ((quality, link, _) in options) {
