@@ -693,8 +693,16 @@ fun App() {
                     if (requestIds.isNotEmpty() && movie.id !in downloads) { downloads.add(movie.id); store.setIds("dl", downloads.toList()) }
                     when {
                         started == 0 -> toast("No valid episode download links found")
-                        skipped > 0 -> toast("$started episodes queued • $skipped skipped (invalid links)")
-                        else -> toast("All $started episodes queued for download")
+                        skipped > 0 -> {
+                            toast("$started episodes queued • $skipped skipped (invalid links)")
+                            tab = 4
+                            detailId = null
+                        }
+                        else -> {
+                            toast("Download started")
+                            tab = 4
+                            detailId = null
+                        }
                     }
                 } catch (error: Exception) {
                     store.saveEpisodeDownloadRequestIds(movie.id, requestIds)
@@ -747,6 +755,9 @@ fun App() {
                 store.saveDownloadRequestId(id, requestId)
                 if (id !in downloads) { downloads.add(id); store.setIds("dl", downloads.toList()) }
                 toast("Download started")
+                // Keep the system DownloadManager job running and take the user to the in-app Downloads tab.
+                tab = 4
+                detailId = null
             } catch (error: Exception) { Log.e("PLAY_MAX_DOWNLOAD", "Could not resolve download for ${movie.title}", error); toast(error.localizedMessage ?: "Could not prepare this download link") }
         }
     }
