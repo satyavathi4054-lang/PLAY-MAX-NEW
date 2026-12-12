@@ -556,74 +556,97 @@ class MainActivity : ComponentActivity() {
                 Root()
             }
         }
-        // Load the real catalogue from the existing Firebase project after the UI is attached.
-        try {
-            FirebaseFirestore.getInstance().collection("content").get()
-                .addOnSuccessListener { snapshot ->
-                    val docs = snapshot.documents
-                    MOVIES = docs.mapIndexedNotNull { index, doc -> doc.toPlayMaxMovie(index) }
-                    // Read the Admin-selected hero titles from the same Firestore document.
-                    FirebaseFirestore.getInstance().collection("banners").document("dashboard").get()
-                        .addOnSuccessListener { settings ->
-                            val ids = settings.get("featuredMovieIds") as? List<*>
-                            selectedDashboardBannerIds.clear()
-                            ids?.forEach { value -> selectedDashboardBannerIds.add(value.toString()) }
+        // Retry transient Firestore/network failures automatically without requiring an app restart.
+        lateinit var loadCatalogue: (Int) -> Unit
+        loadCatalogue = { attempt ->
+            catalogueLoading = true
+            try {
+                FirebaseFirestore.getInstance().collection("content").get()
+                    .addOnSuccessListener { snapshot ->
+                        val docs = snapshot.documents
+                        MOVIES = docs.mapIndexedNotNull { index, doc -> doc.toPlayMaxMovie(index) }
+                        FirebaseFirestore.getInstance().collection("banners").document("dashboard").get()
+                            .addOnSuccessListener { settings ->
+                                val ids = settings.get("featuredMovieIds") as? List<*>
+                                selectedDashboardBannerIds.clear()
+                                ids?.forEach { value -> selectedDashboardBannerIds.add(value.toString()) }
+                            }
+                        catalogueError = if (MOVIES.isEmpty()) "No movies found in Firebase collection: content" else null
+                        val seriesDocs = docs.filter { doc ->
+                            val type = doc.getString("type").orEmpty()
+                            doc.getBoolean("series") == true || type.contains("series", ignoreCase = true)
                         }
-                    catalogueError = if (MOVIES.isEmpty()) "No movies found in Firebase collection: content" else null
-                    // Use the same series detection rule as the catalogue mapper so
-                    // values such as "web-series" and "tv series" are not skipped.
-                    val seriesDocs = docs.filter { doc ->
-                        val type = doc.getString("type").orEmpty()
-                        doc.getBoolean("series") == true || type.contains("series", ignoreCase = true)
+                        if (seriesDocs.isEmpty()) {
+                            catalogueLoading = false
+                        } else {
+                            var pending = seriesDocs.size
+                            var episodeLoadFailed = false
+                            seriesDocs.forEach { doc ->
+                                doc.reference.collection("episodes").get()
+                                    .addOnSuccessListener { epSnapshot ->
+                                        val episodes = epSnapshot.documents.mapNotNull { ep ->
+                                            val url = ep.getString("url")?.trim()
+                                                ?: ep.getString("videoUrl")?.trim()
+                                                ?: ep.getString("video_url")?.trim()
+                                                ?: ep.getString("streamUrl")?.trim()
+                                                ?: ep.getString("stream_url")?.trim()
+                                                ?: ""
+                                            Episode(
+                                                id = ep.id,
+                                                number = (ep.getLong("number") ?: ep.getLong("episodeNumber") ?: ep.getLong("episode") ?: 1L).toInt(),
+                                                title = ep.getString("title")?.takeIf { it.isNotBlank() }
+                                                    ?: "Episode ${ep.getLong("number") ?: ep.getLong("episodeNumber") ?: 1L}",
+                                                url = url,
+                                                season = (ep.getLong("season") ?: ep.getLong("seasonNumber") ?: (doc.getLong("season") ?: 1L)).toInt(),
+                                                poster = ep.getString("poster") ?: ep.getString("thumbnail") ?: ep.getString("image") ?: ep.getString("poster_url") ?: "",
+                                                downloadQualityUrls = ((ep.get("downloadQualityUrls") ?: ep.get("download_quality_urls") ?: ep.get("downloadLinks")) as? Map<*, *>)?.mapNotNull { (key, value) ->
+                                                    val quality = key?.toString()?.trim().orEmpty()
+                                                    val link = value?.toString()?.trim().orEmpty()
+                                                    if (quality.isNotBlank() && link.isNotBlank()) quality to link else null
+                                                }?.toMap() ?: emptyMap()
+                                            )
+                                        }.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
+                                        MOVIES = MOVIES.map { movie -> if (movie.firestoreId == doc.id) movie.copy(episodes = episodes) else movie }
+                                    }
+                                    .addOnFailureListener { error ->
+                                        episodeLoadFailed = true
+                                        Log.w("PLAY_MAX_FIREBASE", "Could not load episodes for ${doc.id}", error)
+                                    }
+                                    .addOnCompleteListener {
+                                        pending--
+                                        if (pending == 0) {
+                                            catalogueLoading = false
+                                            if (episodeLoadFailed) {
+                                                catalogueError = "Some episodes could not load. Retrying…"
+                                                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                                    loadCatalogue(attempt + 1)
+                                                }, 3000L)
+                                            }
+                                        }
+                                    }
+                            }
+                        }
                     }
-                    if (seriesDocs.isEmpty()) {
+                    .addOnFailureListener { error ->
                         catalogueLoading = false
-                    } else {
-                        var pending = seriesDocs.size
-                        seriesDocs.forEach { doc ->
-                            doc.reference.collection("episodes").get()
-                                .addOnSuccessListener { epSnapshot ->
-                                    val episodes = epSnapshot.documents.mapNotNull { ep ->
-                                        val url = ep.getString("url")?.trim()
-                                            ?: ep.getString("videoUrl")?.trim()
-                                            ?: ep.getString("video_url")?.trim()
-                                            ?: ep.getString("streamUrl")?.trim()
-                                            ?: ep.getString("stream_url")?.trim()
-                                            ?: ""
-                                        Episode(
-                                            id = ep.id,
-                                            number = (ep.getLong("number") ?: ep.getLong("episodeNumber") ?: ep.getLong("episode") ?: 1L).toInt(),
-                                            title = ep.getString("title")?.takeIf { it.isNotBlank() }
-                                                ?: "Episode ${ep.getLong("number") ?: ep.getLong("episodeNumber") ?: 1L}",
-                                            url = url,
-                                            season = (ep.getLong("season") ?: ep.getLong("seasonNumber") ?: (doc.getLong("season") ?: 1L)).toInt(),
-                                            poster = ep.getString("poster") ?: ep.getString("thumbnail") ?: ep.getString("image") ?: ep.getString("poster_url") ?: "",
-                                            downloadQualityUrls = ((ep.get("downloadQualityUrls") ?: ep.get("download_quality_urls") ?: ep.get("downloadLinks")) as? Map<*, *>)?.mapNotNull { (key, value) ->
-                                                val quality = key?.toString()?.trim().orEmpty()
-                                                val link = value?.toString()?.trim().orEmpty()
-                                                if (quality.isNotBlank() && link.isNotBlank()) quality to link else null
-                                            }?.toMap() ?: emptyMap()
-                                        )
-                                    }.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
-                                    MOVIES = MOVIES.map { movie -> if (movie.firestoreId == doc.id) movie.copy(episodes = episodes) else movie }
-                                }
-                                .addOnCompleteListener {
-                                    pending--
-                                    if (pending == 0) catalogueLoading = false
-                                }
-                        }
+                        catalogueError = error.localizedMessage ?: "Could not load movies from Firebase"
+                        Log.w("PLAY_MAX_FIREBASE", "Catalogue load failed; scheduling retry", error)
+                        val retryDelay = (2000L * (attempt + 1).coerceAtMost(5)).coerceAtMost(10000L)
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                            loadCatalogue(attempt + 1)
+                        }, retryDelay)
                     }
-                }
-                .addOnFailureListener { error ->
-                    catalogueLoading = false
-                    catalogueError = error.localizedMessage ?: "Could not load movies from Firebase"
-                    Toast.makeText(this, catalogueError, Toast.LENGTH_LONG).show()
-                }
-        } catch (error: Exception) {
-            catalogueLoading = false
-            catalogueError = error.localizedMessage ?: "Firebase initialization failed"
-            Toast.makeText(this, catalogueError, Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                catalogueLoading = false
+                catalogueError = error.localizedMessage ?: "Firebase initialization failed"
+                Log.w("PLAY_MAX_FIREBASE", "Catalogue initialization failed; scheduling retry", error)
+                val retryDelay = (2000L * (attempt + 1).coerceAtMost(5)).coerceAtMost(10000L)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    loadCatalogue(attempt + 1)
+                }, retryDelay)
+            }
         }
+        loadCatalogue(0)
     }
 
 }
