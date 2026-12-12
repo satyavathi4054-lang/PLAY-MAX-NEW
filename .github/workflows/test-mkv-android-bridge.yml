@@ -47,6 +47,10 @@ jobs:
         working-directory: android
         run: go mod tidy
 
+      - name: Run MKV bridge unit tests
+        working-directory: android
+        run: go test ./...
+
       - name: Build Android AAR
         working-directory: android
         run: |
