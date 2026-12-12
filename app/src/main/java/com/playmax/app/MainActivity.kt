@@ -1754,7 +1754,22 @@ fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) 
                                 }
                             }
                             IconButton(
-                                onClick = { onRemove(movie.id) },
+                                onClick = {
+                                    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                                    val unfinishedIds = requestIds.distinct().filter { requestId ->
+                                        val status = readDownloadState(context, requestId).status
+                                        status == android.app.DownloadManager.STATUS_PENDING ||
+                                            status == android.app.DownloadManager.STATUS_RUNNING ||
+                                            status == android.app.DownloadManager.STATUS_PAUSED
+                                    }
+                                    if (unfinishedIds.isNotEmpty()) {
+                                        runCatching { manager.cancel(*unfinishedIds.toLongArray()) }
+                                    }
+                                    // Clear saved request IDs, but never delete completed files.
+                                    store.saveDownloadRequestId(movie.id, -1L)
+                                    store.saveEpisodeDownloadRequestIds(movie.id, emptyList())
+                                    onRemove(movie.id)
+                                },
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(Icons.Filled.Delete, contentDescription = "Remove from Downloads", tint = Color(0xFFBBBBBB), modifier = Modifier.size(21.dp))
