@@ -3,23 +3,26 @@ package mkvbridge
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/gravity-zero/mkvgo/matroska"
 )
 
-// RenameAudioTrackTitles changes only audio TrackEntry names in-place.
-// It skips tracks whose language is not explicitly present in the source file.
+// RenameAudioTrackTitles edits only audio TrackEntry names. It writes and
+// validates a sibling temporary file first, then atomically replaces the
+// original. Unknown or absent language metadata is never guessed.
 func RenameAudioTrackTitles(path string) (string, error) {
 	ctx := context.Background()
-	container, err := matroska.OpenMeta(ctx, path)
+	source, err := matroska.OpenMeta(ctx, path)
 	if err != nil {
 		return "", fmt.Errorf("read MKV metadata: %w", err)
 	}
 
-	changed := 0
-	for i := range container.Tracks {
-		track := &container.Tracks[i]
+	expected := make(map[int]string)
+	for i := range source.Tracks {
+		track := &source.Tracks[i]
 		if track.Type != matroska.AudioTrack {
 			continue
 		}
@@ -29,37 +32,76 @@ func RenameAudioTrackTitles(path string) (string, error) {
 		} else if track.LanguagePresent {
 			lang = track.Language
 		}
-		label := playMaxLanguageLabel(lang)
-		if label == "" {
-			continue
+		if label := playMaxLanguageLabel(lang); label != "" {
+			expected[i] = "PLAY MAX " + label
 		}
-		track.Name = "PLAY MAX " + label
-		changed++
 	}
-	if changed == 0 {
+	if len(expected) == 0 {
 		return "No audio tracks with a supported, explicitly declared language were found.", nil
 	}
 
-	err = matroska.EditInPlace(ctx, path, func(file *matroska.Container) {
+	dir := filepath.Dir(path)
+	base := filepath.Base(path)
+	tempPath := filepath.Join(dir, "."+base+".playmax-metadata-tmp")
+	mode := os.O_CREATE | os.O_EXCL | os.O_WRONLY
+	reservation, err := os.OpenFile(tempPath, mode, 0600)
+	if err != nil {
+		return "", fmt.Errorf("cannot reserve safe temporary file beside the download: %w", err)
+	}
+	if err := reservation.Close(); err != nil {
+		_ = os.Remove(tempPath)
+		return "", fmt.Errorf("close temporary file reservation: %w", err)
+	}
+	_ = os.Remove(tempPath)
+	defer os.Remove(tempPath)
+
+	err = matroska.EditMetadata(ctx, path, tempPath, func(file *matroska.Container) {
 		for i := range file.Tracks {
-			if file.Tracks[i].Type != matroska.AudioTrack {
-				continue
-			}
-			lang := ""
-			if file.Tracks[i].LanguageBCP47 != "" {
-				lang = file.Tracks[i].LanguageBCP47
-			} else if file.Tracks[i].LanguagePresent {
-				lang = file.Tracks[i].Language
-			}
-			if label := playMaxLanguageLabel(lang); label != "" {
-				file.Tracks[i].Name = "PLAY MAX " + label
+			if title, ok := expected[i]; ok && file.Tracks[i].Type == matroska.AudioTrack {
+				file.Tracks[i].Name = title
 			}
 		}
 	})
 	if err != nil {
-		return "", fmt.Errorf("in-place MKV metadata update failed; original file was not replaced: %w", err)
+		return "", fmt.Errorf("safe metadata copy failed; original download was left unchanged: %w", err)
 	}
-	return fmt.Sprintf("Updated %d audio track title(s).", changed), nil
+
+	verified, err := matroska.OpenMeta(ctx, tempPath)
+	if err != nil {
+		return "", fmt.Errorf("temporary MKV verification failed; original download was left unchanged: %w", err)
+	}
+	if len(verified.Tracks) != len(source.Tracks) {
+		return "", fmt.Errorf("track count changed during metadata edit; original download was left unchanged")
+	}
+	for index, title := range expected {
+		if index >= len(verified.Tracks) || verified.Tracks[index].Type != matroska.AudioTrack || verified.Tracks[index].Name != title {
+			return "", fmt.Errorf("audio title verification failed; original download was left unchanged")
+		}
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", fmt.Errorf("cannot inspect original download; original was left unchanged: %w", err)
+	}
+	if err := os.Chmod(tempPath, info.Mode().Perm()); err != nil {
+		return "", fmt.Errorf("cannot preserve download permissions; original was left unchanged: %w", err)
+	}
+	out, err := os.OpenFile(tempPath, os.O_RDWR, 0)
+	if err != nil {
+		return "", fmt.Errorf("cannot open verified temporary file; original was left unchanged: %w", err)
+	}
+	if err := out.Sync(); err != nil {
+		_ = out.Close()
+		return "", fmt.Errorf("cannot sync verified temporary file; original was left unchanged: %w", err)
+	}
+	if err := out.Close(); err != nil {
+		return "", fmt.Errorf("cannot close verified temporary file; original was left unchanged: %w", err)
+	}
+
+	if err := os.Rename(tempPath, path); err != nil {
+		return "", fmt.Errorf("atomic replacement failed; original download was left unchanged: %w", err)
+	}
+	return fmt.Sprintf("Updated %d audio track title(s).", len(expected)), nil
 }
 
 func playMaxLanguageLabel(language string) string {
