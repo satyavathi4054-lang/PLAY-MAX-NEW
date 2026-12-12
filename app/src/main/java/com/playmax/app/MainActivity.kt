@@ -730,9 +730,10 @@ fun App() {
                 try {
                     toast("Preparing all series episodes…")
                     episodes.forEach { episode ->
-                        val episodeUrl = episode.url.trim()
-                        if (!isHttpUrl(episodeUrl)) { skipped++; return@forEach }
-                        val preferredEpisodeUrl = chosenQuality?.let { quality -> episode.downloadQualityUrls.entries.firstOrNull { normalizeDownloadQuality(it.key) == quality }?.value }?.takeIf(::isHttpUrl) ?: episodeUrl
+                        val preferredEpisodeUrl = chosenQuality?.let { quality ->
+                            episode.downloadQualityUrls.entries.firstOrNull { normalizeDownloadQuality(it.key) == quality }?.value
+                        }?.takeIf(::isHttpUrl) ?: episode.downloadQualityUrls.entries.firstOrNull { isHttpUrl(it.value) }?.value
+                        if (preferredEpisodeUrl == null) { skipped++; return@forEach }
                         val (downloadUrl, headers) = resolvePlayMaxStream(preferredEpisodeUrl)
                         val safeSeries = movie.title.replace(Regex("[^A-Za-z0-9 ._-]"), "_").trim().ifBlank { "Series" }
                         val episodeCode = "S%02dE%02d".format(Locale.US, episode.season.coerceAtLeast(1), episode.number.coerceAtLeast(1))
@@ -767,7 +768,7 @@ fun App() {
         }
 
         val selectedDownload = movie.downloadQualityUrls.entries.firstOrNull { isHttpUrl(it.value) }
-        val sourceUrl = chosenDownloadUrl?.takeIf(::isHttpUrl) ?: selectedDownload?.value ?: movie.url.takeIf(::isHttpUrl)
+        val sourceUrl = chosenDownloadUrl?.takeIf(::isHttpUrl) ?: selectedDownload?.value
         if (sourceUrl == null) { toast("A valid HTTP/HTTPS download link is not available"); return }
         downloadScope.launch {
             try {
@@ -910,10 +911,7 @@ fun App() {
                 val quality = normalizeDownloadQuality(entry.first) ?: return@mapNotNull null
                 if (isValidDownloadHttpUrl(entry.second)) quality to entry.second.trim() else null
             }.distinctBy { it.first }.sortedByDescending { qualityRank(it) }
-            val fallbackStreamUrl = if (qualityMovie.series) qualityMovie.episodes.firstOrNull { isValidDownloadHttpUrl(it.url) }?.url.orEmpty() else qualityMovie.url
-            val streamIsValid = isValidDownloadHttpUrl(fallbackStreamUrl)
-            val options = if (validQualityLinks.isNotEmpty()) validQualityLinks.map { Triple(it.first, it.second, true) }
-                else if (streamIsValid) listOf(Triple("Streaming link", fallbackStreamUrl.trim(), false)) else emptyList()
+            val options = validQualityLinks.map { Triple(it.first, it.second, true) }
             Dialog(onDismissRequest = { downloadQualityMovieId = null }) {
                 Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF202020)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -933,7 +931,7 @@ fun App() {
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(label.uppercase(Locale.ROOT), color = Color.White, fontWeight = FontWeight.Bold)
-                                        Text(if (isExplicitQuality) "Direct download link" else "Using streaming link", color = Grey, fontSize = 11.sp)
+                                        Text("Direct download link", color = Grey, fontSize = 11.sp)
                                     }
                                     Icon(Icons.Filled.Download, contentDescription = "Download $label", tint = Red)
                                 }
