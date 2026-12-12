@@ -4,10 +4,11 @@ name: Build PLAY MAX User APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, feature/demo-v6-integration ]
+    branches: [ main, feature/demo-v6-integration, feature/mkv-audio-track-title ]
     paths:
       - 'PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip'
       - 'app/src/main/java/com/playmax/app/MainActivity.kt'
+      - 'android/**'
       - '.github/workflows/build-user-apk.yml'
 
 permissions:
@@ -66,6 +67,26 @@ jobs:
             sed -i -E 's/(org\.jetbrains\.kotlin[^"]*version[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin[[:space:]]*=[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin-gradle-plugin:|kotlin-android:)2\.0\.[0-9]+/\12.2.10/g' "$f"
           done
           grep -RniE 'org.jetbrains.kotlin|kotlin-gradle-plugin|kotlinCompilerExtensionVersion' "$PROJECT" --include='*.gradle' --include='*.gradle.kts' --include='*.toml' || true
+
+      - name: Set up Go for the MKV Android bridge
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.1'
+
+      - name: Build MKV bridge AAR and add it to the Android app
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          cd android
+          go mod tidy
+          gomobile init
+          mkdir -p ../extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/libs
+          gomobile bind -target=android -androidapi=26 -o ../extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/libs/mkvbridge.aar ./mkvbridge
+          cd ../extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app
+          printf "\\nrepositories { flatDir { dirs 'libs' } }\\n" >> build.gradle
+          printf "\\ndependencies { implementation(name: 'mkvbridge', ext: 'aar') }\\n" >> build.gradle
+          test -s libs/mkvbridge.aar
+          grep -q "implementation(name: 'mkvbridge', ext: 'aar')" build.gradle
 
       - name: Use latest repository MainActivity in Android project
         run: |
