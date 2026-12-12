@@ -578,18 +578,18 @@ fun Root() {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Crossfade(targetState = splash || catalogueLoading, label = "splash") { showSplash ->
+        Crossfade(targetState = splash, label = "splash") { showSplash ->
             if (showSplash) {
-                // Keep the splash as logo-only until the catalogue is ready.
                 Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                     Logo(48.dp)
                 }
-            } else if (MOVIES.isEmpty()) {
+            } else if (MOVIES.isNotEmpty() || catalogueLoading) {
+                // Enter the app after the branded splash; the catalogue continues loading in the background.
+                App()
+            } else {
                 Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), contentAlignment = Alignment.Center) {
                     Text(catalogueError ?: "No movies available in Firebase", color = Color.White, textAlign = TextAlign.Center)
                 }
-            } else {
-                App()
             }
         }
 
@@ -613,6 +613,31 @@ private fun qualityRank(entry: Pair<String, String>): Int = when (entry.first) {
     else -> 0
 }
 
+private suspend fun fetchPlayMaxContentLength(url: String, headers: Map<String, String>): Long? =
+    withContext(Dispatchers.IO) {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "HEAD"
+            instanceFollowRedirects = true
+            connectTimeout = 8000
+            readTimeout = 8000
+            headers.forEach { (name, value) -> setRequestProperty(name, value) }
+        }
+        try {
+            val status = connection.responseCode
+            connection.getHeaderFieldLong("Content-Length", -1L).takeIf { status in 200..299 && it > 0L }
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+private fun formatDownloadSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024L * 1024L -> String.format(Locale.US, "%.1f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+    bytes >= 1024L * 1024L -> "${bytes / (1024L * 1024L)} MB"
+    bytes >= 1024L -> "${bytes / 1024L} KB"
+    else -> "$bytes B"
+}
 private fun isValidDownloadHttpUrl(value: String): Boolean = runCatching {
     val parsed = URL(value.trim())
     (parsed.protocol.equals("http", true) || parsed.protocol.equals("https", true)) && parsed.host.isNotBlank()
@@ -634,6 +659,7 @@ fun App() {
     var playReq by remember { mutableStateOf<PlayReq?>(null) }
     var downloadQualityMovieId by remember { mutableStateOf<Int?>(null) }
     var selectedDownloadQuality by remember { mutableStateOf<String?>(null) }
+    var qualityFileSizes by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
 
     fun toast(msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 
@@ -868,8 +894,38 @@ fun App() {
             val validQualityLinks = qualityEntries.mapNotNull { entry ->
                 val quality = normalizeDownloadQuality(entry.first) ?: return@mapNotNull null
                 if (isValidDownloadHttpUrl(entry.second)) quality to entry.second.trim() else null
-            }.distinctBy { it.first }.sortedByDescending { qualityRank(it) }
+            }.distinctBy { it.first }.sortedBy { qualityRank(it) }
             val options = validQualityLinks.map { Triple(it.first, it.second, true) }
+            LaunchedEffect(qualityMovieId) {
+                qualityFileSizes = emptyMap()
+                val measured = mutableMapOf<String, Long>()
+                for ((quality, link, _) in options) {
+                    val bytes = runCatching {
+                        if (qualityMovie.series) {
+                            var total = 0L
+                            var complete = true
+                            qualityMovie.episodes.forEach { episode ->
+                                val episodeUrl = episode.downloadQualityUrls.entries.firstOrNull {
+                                    normalizeDownloadQuality(it.key) == quality && isValidDownloadHttpUrl(it.value)
+                                }?.value
+                                if (episodeUrl == null) { complete = false } else {
+                                    val (resolved, headers) = resolvePlayMaxStream(episodeUrl)
+                                    val size = fetchPlayMaxContentLength(resolved, headers)
+                                    if (size == null) complete = false else total += size
+                                }
+                            }
+                            if (complete && total > 0L) total else null
+                        } else {
+                            val (resolved, headers) = resolvePlayMaxStream(link)
+                            fetchPlayMaxContentLength(resolved, headers)
+                        }
+                    }.getOrNull()
+                    if (bytes != null && bytes > 0L) {
+                        measured[quality] = bytes
+                        qualityFileSizes = measured.toMap()
+                    }
+                }
+            }
             Dialog(
                 onDismissRequest = { downloadQualityMovieId = null; selectedDownloadQuality = null },
                 properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -928,7 +984,8 @@ fun App() {
                                             if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(19.dp))
                                         }
                                         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                            Text(displayName, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                            val actualSize = qualityFileSizes[quality]?.let(::formatDownloadSize)
+                                            Text(if (actualSize != null) "$displayName • $actualSize" else displayName, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                                             Spacer(Modifier.height(4.dp))
                                             Text(description, color = Color(0xFFBDBDBD), fontSize = 14.sp)
                                         }
