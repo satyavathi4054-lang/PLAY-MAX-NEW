@@ -546,19 +546,27 @@ class MainActivity : ComponentActivity() {
                         catalogueLoading = false
                         catalogueError = error.localizedMessage ?: "Could not load movies from Firebase"
                         Log.w("PLAY_MAX_FIREBASE", "Catalogue load failed; scheduling retry", error)
-                        val retryDelay = (2000L * (attempt + 1).coerceAtMost(5)).coerceAtMost(10000L)
-                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                            loadCatalogue(attempt + 1)
-                        }, retryDelay)
+                        if (attempt < 5) {
+                            val retryDelay = (2000L * (attempt + 1).coerceAtMost(5)).coerceAtMost(10000L)
+                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                loadCatalogue(attempt + 1)
+                            }, retryDelay)
+                        } else {
+                            catalogueError = "Could not load movies after 5 retries. Please reopen the app to try again."
+                        }
                     }
             } catch (error: Exception) {
                 catalogueLoading = false
                 catalogueError = error.localizedMessage ?: "Firebase initialization failed"
                 Log.w("PLAY_MAX_FIREBASE", "Catalogue initialization failed; scheduling retry", error)
-                val retryDelay = (2000L * (attempt + 1).coerceAtMost(5)).coerceAtMost(10000L)
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    loadCatalogue(attempt + 1)
-                }, retryDelay)
+                if (attempt < 5) {
+                    val retryDelay = (2000L * (attempt + 1).coerceAtMost(5)).coerceAtMost(10000L)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                        loadCatalogue(attempt + 1)
+                    }, retryDelay)
+                } else {
+                    catalogueError = "Could not load movies after 5 retries. Please reopen the app to try again."
+                }
             }
         }
         loadCatalogue(0)
