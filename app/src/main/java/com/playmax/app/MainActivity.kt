@@ -611,31 +611,32 @@ private fun progressKey(movie: Movie, episode: Episode?): String =
 
 @Composable
 fun Root() {
-    val context = LocalContext.current
-    var splash by remember { mutableStateOf(true) }
-
-    // Always show the branded splash first, independently of Firestore loading.
-    LaunchedEffect(Unit) {
-        delay(1700)
-        splash = false
-    }
+    // Keep the branded splash visible until the first Firebase movie list is ready.
+    // This prevents a black/empty home screen after a fixed splash timeout.
+    val catalogueReady = MOVIES.isNotEmpty() || !catalogueLoading
 
     Box(Modifier.fillMaxSize()) {
-        Crossfade(targetState = splash, label = "splash") { showSplash ->
-            if (showSplash) {
-                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        Crossfade(targetState = catalogueReady, label = "catalogue-ready") { ready ->
+            when {
+                !ready -> Box(
+                    Modifier.fillMaxSize().background(Color.Black),
+                    contentAlignment = Alignment.Center
+                ) {
                     Logo(48.dp)
                 }
-            } else if (MOVIES.isNotEmpty() || catalogueLoading) {
-                // Enter the app after the branded splash; the catalogue continues loading in the background.
-                App()
-            } else {
-                Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(catalogueError ?: "No movies available in Firebase", color = Color.White, textAlign = TextAlign.Center)
+                MOVIES.isNotEmpty() -> App()
+                else -> Box(
+                    Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        catalogueError ?: "No movies available in Firebase",
+                        color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }
-
     }
 }
 
