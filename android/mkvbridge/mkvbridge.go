@@ -104,41 +104,10 @@ func RenameAudioTrackTitles(path string) (string, error) {
 	return fmt.Sprintf("Updated %d audio track title(s).", len(expected)), nil
 }
 
-func playMaxTrackName(originalName, languageLabel string) string {
-	// Keep one PLAY MAX brand and one language label. Discard any source
-	// channel/uploader prefix before the declared language.
-	name := strings.TrimSpace(originalName)
-	lower := strings.ToLower(name)
-	label := strings.ToLower(languageLabel)
-	if index := strings.Index(lower, label); index >= 0 {
-		details := strings.TrimSpace(name[index:])
-		details = strings.TrimLeft(details, " -_:.")
-		// Remove repeated language tokens in the track title, e.g.
-		// "Telugu - DDP5.1 - Telugu" -> "Telugu - DDP5.1".
-		parts := strings.FieldsFunc(details, func(r rune) bool {
-			return r == '-' || r == '|' || r == '–' || r == '—'
-		})
-		cleaned := make([]string, 0, len(parts))
-		languageSeen := false
-		for _, part := range parts {
-			part = strings.TrimSpace(part)
-			if part == "" {
-				continue
-			}
-			if strings.EqualFold(part, languageLabel) {
-				if languageSeen {
-					continue
-				}
-				languageSeen = true
-			}
-			cleaned = append(cleaned, part)
-		}
-		if len(cleaned) > 0 {
-			return "Pay Max - " + strings.Join(cleaned, " - ")
-		}
-	}
-	// No source title: use one brand and the explicitly declared language.
-	return "Pay Max - " + languageLabel
+func playMaxTrackName(_ string, languageLabel string) string {
+	// Replace every source title/channel/uploader label with exactly one
+	// PLAY MAX brand and one language. Never append codec or duplicate language text.
+	return "Pay Max - " + strings.TrimSpace(languageLabel)
 }
 
 func playMaxLanguageLabel(language string) string {
