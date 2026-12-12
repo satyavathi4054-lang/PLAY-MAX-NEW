@@ -7,7 +7,6 @@ import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.net.Uri
-import mkvbridge.Mkvbridge
 import android.content.Intent
 import android.os.Build
 import android.content.pm.ActivityInfo
@@ -412,94 +411,6 @@ class Store(ctx: Context) {
 
 class MainActivity : ComponentActivity() {
 
-    private val playMaxDownloadCompleteReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
-            val requestId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-            if (requestId < 0L) return
-
-            // Only process downloads that PLAY MAX itself queued.
-            val prefs = getSharedPreferences("playmax", MODE_PRIVATE)
-            val isMovieDownload = prefs.all.any { (key, value) ->
-                key.startsWith("download_request_") && (value as? Long) == requestId
-            }
-            val isEpisodeDownload = prefs.all.any { (key, value) ->
-                key.startsWith("episode_download_requests_") &&
-                    (value as? String).orEmpty().split(",").any { it.toLongOrNull() == requestId }
-            }
-            if (!isMovieDownload && !isEpisodeDownload) return
-
-            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val query = DownloadManager.Query().setFilterById(requestId)
-            val completedUri = manager.query(query)?.use { cursor ->
-                if (!cursor.moveToFirst()) return@use null
-                val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
-                if (statusIndex < 0 || cursor.getInt(statusIndex) != DownloadManager.STATUS_SUCCESSFUL) return@use null
-                val uriIndex = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
-                if (uriIndex < 0) return@use null
-                val localUri = cursor.getString(uriIndex)?.takeIf { it.isNotBlank() } ?: return@use null
-                val mimeIndex = cursor.getColumnIndex(DownloadManager.COLUMN_MEDIA_TYPE)
-                val mimeType = if (mimeIndex >= 0) cursor.getString(mimeIndex).orEmpty() else ""
-                val uri = Uri.parse(localUri)
-                uri.takeIf {
-                    mimeType.equals("video/x-matroska", true) ||
-                        it.toString().endsWith(".mkv", ignoreCase = true)
-                }
-            } ?: return
-
-            // The DownloadManager URI may be content://, not a filesystem path.
-            // Stage the completed MKV in app cache, rewrite and verify it there,
-            // then copy it back through ContentResolver without touching MP4 files.
-            Thread {
-                val stagedFile = java.io.File.createTempFile("playmax-mkv-", ".mkv", cacheDir)
-                try {
-                    contentResolver.openInputStream(completedUri)?.use { input ->
-                        stagedFile.outputStream().use { output -> input.copyTo(output) }
-                    } ?: throw IOException("Cannot read completed MKV download URI")
-                    val result = Mkvbridge.renameAudioTrackTitles(stagedFile.absolutePath)
-                    Log.i("PLAY_MAX_MKV", "Download $requestId: $result")
-                    if (result.startsWith("Updated ")) {
-                        contentResolver.openOutputStream(completedUri, "wt")?.use { output ->
-                            stagedFile.inputStream().use { input -> input.copyTo(output) }
-                        } ?: throw IOException("Cannot write updated MKV metadata back to DownloadManager URI")
-                        runOnUiThread {
-                            Toast.makeText(this@MainActivity, "PLAY MAX MKV audio track titles updated", Toast.LENGTH_LONG).show()
-                        }
-                    } else {
-                        Log.w("PLAY_MAX_MKV", "Download $requestId: $result")
-                    }
-                } catch (error: Throwable) {
-                    Log.e("PLAY_MAX_MKV", "Could not update MKV audio track titles for $completedUri", error)
-                    runOnUiThread {
-                        Toast.makeText(this@MainActivity, "Download complete; MKV audio titles could not be updated", Toast.LENGTH_LONG).show()
-                    }
-                } finally {
-                    stagedFile.delete()
-                }
-            }.start()
-        }
-    }
-
-    private var playMaxDownloadReceiverRegistered = false
-
-    private fun registerPlayMaxDownloadReceiver() {
-        if (playMaxDownloadReceiverRegistered) return
-        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(playMaxDownloadCompleteReceiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(playMaxDownloadCompleteReceiver, filter)
-        }
-        playMaxDownloadReceiverRegistered = true
-    }
-
-    private fun unregisterPlayMaxDownloadReceiver() {
-        if (!playMaxDownloadReceiverRegistered) return
-        runCatching { unregisterReceiver(playMaxDownloadCompleteReceiver) }
-        playMaxDownloadReceiverRegistered = false
-    }
-
     // If the app crashes, the error is saved and shown on screen the next time it opens.
     private fun showCrash(trace: String) {
         val tv = TextView(this).apply {
@@ -527,13 +438,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        unregisterPlayMaxDownloadReceiver()
         super.onDestroy()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        registerPlayMaxDownloadReceiver()
         val crashPrefs = getSharedPreferences("crash", MODE_PRIVATE)
         val last = crashPrefs.getString("trace", null)
         if (last != null) {
