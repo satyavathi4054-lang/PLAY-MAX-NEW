@@ -243,6 +243,36 @@ private fun parseIntroEndMillis(raw: Any?): Long {
     return value.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
 }
 
+private const val TMDB_API_KEY = "e55425032d3d0f371fc776f302e7c09b"
+private const val TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w500"
+
+private data class TmdbPopularMovie(val title: String)
+
+private suspend fun fetchTmdbPopularMovies(): List<TmdbPopularMovie> = withContext(Dispatchers.IO) {
+    val results = mutableListOf<TmdbPopularMovie>()
+    for (page in 1..5) {
+        val url = URL("https://api.themoviedb.org/3/movie/popular?api_key=$TMDB_API_KEY&language=en-US&page=$page&region=IN")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 10000
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            if (connection.responseCode !in 200..299) break
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val movies = JSONObject(body).optJSONArray("results") ?: break
+            for (i in 0 until movies.length()) {
+                val title = movies.optJSONObject(i)?.optString("title").orEmpty().trim()
+                if (title.isNotBlank()) results.add(TmdbPopularMovie(title))
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+    results.distinctBy { it.title.lowercase(Locale.ROOT) }
+}
+
 private const val BASE = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/"
 
 // The catalogue is loaded from the existing Firebase Firestore collection `content`.
@@ -1357,6 +1387,13 @@ fun HomeScreen(
     onPlayEpisode: (Int, Episode) -> Unit,
     onList: (Int) -> Unit
 ) {
+    var tmdbPopularTitles by remember { mutableStateOf<List<TmdbPopularMovie>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        tmdbPopularTitles = runCatching { fetchTmdbPopularMovies() }.getOrDefault(emptyList())
+    }
+    val tmdbTopMovies = tmdbPopularTitles.mapNotNull { popular ->
+        MOVIES.firstOrNull { it.title.trim().equals(popular.title.trim(), ignoreCase = true) && !it.comingSoon }
+    }.distinctBy { it.id }.take(10)
     val chips = listOf("All", "Movies", "Series", "Telugu", "Hindi", "Tamil", "English")
     // Coming Soon titles belong only in New & Hot, never in the regular Movies/Series catalogue.
     val shown = MOVIES.filter { matchesChip(it, chip) }
@@ -1595,11 +1632,10 @@ fun HomeScreen(
         }
         item { Shelf("Trending now", shown, onOpen) }
         item {
-            val top = shown.take(10)
-            if (top.isNotEmpty()) Column {
-                SectionTitle("Top 10 in India today")
+            if (tmdbTopMovies.isNotEmpty()) Column {
+                SectionTitle("TMDB Popular in India")
                 LazyRow(contentPadding = PaddingValues(horizontal = 14.dp)) {
-                    items(top.size) { k ->
+                    items(tmdbTopMovies.size) { k ->
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 "${k + 1}",
@@ -1611,7 +1647,7 @@ fun HomeScreen(
                                 ),
                                 modifier = Modifier.width(if (k + 1 == 10) 132.dp else 70.dp)
                             )
-                            Poster(top[k], Modifier.width(96.dp).height(140.dp)) { onOpen(top[k].id) }
+                            Poster(tmdbTopMovies[k], Modifier.width(96.dp).height(140.dp)) { onOpen(tmdbTopMovies[k].id) }
                             Spacer(Modifier.width(6.dp))
                         }
                     }
