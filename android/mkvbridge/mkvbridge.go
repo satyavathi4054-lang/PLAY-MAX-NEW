@@ -41,7 +41,7 @@ func RenameAudioTrackTitles(path string) (string, error) {
 			label = playMaxLanguageFromTrackName(track.Name)
 		}
 		if label != "" {
-			expected[i] = playMaxTrackName(track.Name, label)
+			expected[i] = playMaxTrackName(track.Name, label, track.ChannelLayout())
 		}
 	}
 	if len(expected) == 0 {
@@ -112,10 +112,22 @@ func RenameAudioTrackTitles(path string) (string, error) {
 	return fmt.Sprintf("Updated %d audio track title(s).", len(expected)), nil
 }
 
-func playMaxTrackName(_ string, languageLabel string) string {
-	// Replace every source title/channel/uploader label with exactly one
-	// PLAY MAX brand and one language. Never append codec or duplicate language text.
-	return "Pay Max - " + strings.TrimSpace(languageLabel)
+func playMaxTrackName(_ string, languageLabel string, channelLayout string) string {
+	// Use one consistent brand and preserve the channel layout so duplicate
+	// language tracks (for example Telugu stereo and Telugu 5.1) remain distinct.
+	label := "PLAY MAX - " + strings.TrimSpace(languageLabel)
+	switch strings.ToLower(strings.TrimSpace(channelLayout)) {
+	case "mono":
+		return label + " - 1.0"
+	case "stereo":
+		return label + " - 2.0"
+	case "5.1", "5.1(side)":
+		return label + " - 5.1"
+	case "7.1":
+		return label + " - 7.1"
+	default:
+		return label
+	}
 }
 
 func playMaxLanguageFromTrackName(name string) string {
