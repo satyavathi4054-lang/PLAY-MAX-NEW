@@ -448,13 +448,13 @@ class MainActivity : ComponentActivity() {
                     Log.i("PLAY_MAX_MKV", "Download $requestId: $result")
                     runOnUiThread {
                         if (result.startsWith("Updated ")) {
-                            Toast.makeText(this, "PLAY MAX audio track titles updated", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "PLAY MAX audio track titles updated", Toast.LENGTH_LONG).show()
                         }
                     }
                 } catch (error: Throwable) {
                     Log.e("PLAY_MAX_MKV", "Could not update MKV audio track titles for $completedFilePath", error)
                     runOnUiThread {
-                        Toast.makeText(this, "Download complete; audio track titles could not be updated", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, "Download complete; audio track titles could not be updated", Toast.LENGTH_LONG).show()
                     }
                 }
             }.start()
