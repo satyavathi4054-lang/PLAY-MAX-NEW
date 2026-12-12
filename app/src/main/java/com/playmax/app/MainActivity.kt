@@ -3,6 +3,11 @@
 package com.playmax.app
 
 import android.content.Context
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.net.Uri
+import mkvbridge.Mkvbridge
 import android.content.Intent
 import android.os.Build
 import android.content.pm.ActivityInfo
@@ -407,6 +412,75 @@ class Store(ctx: Context) {
 
 class MainActivity : ComponentActivity() {
 
+    private val playMaxDownloadCompleteReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val requestId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (requestId < 0L) return
+
+            // Only process downloads that PLAY MAX itself queued.
+            val prefs = getSharedPreferences("playmax", MODE_PRIVATE)
+            val isMovieDownload = prefs.all.any { (key, value) ->
+                key.startsWith("download_request_") && (value as? Long) == requestId
+            }
+            val isEpisodeDownload = prefs.all.any { (key, value) ->
+                key.startsWith("episode_download_requests_") &&
+                    (value as? String).orEmpty().split(",").any { it.toLongOrNull() == requestId }
+            }
+            if (!isMovieDownload && !isEpisodeDownload) return
+
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val query = DownloadManager.Query().setFilterById(requestId)
+            val completedFilePath = manager.query(query)?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                if (statusIndex < 0 || cursor.getInt(statusIndex) != DownloadManager.STATUS_SUCCESSFUL) return@use null
+                val uriIndex = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+                if (uriIndex < 0) return@use null
+                val localUri = cursor.getString(uriIndex)?.takeIf { it.isNotBlank() } ?: return@use null
+                Uri.parse(localUri).path?.takeIf { it.endsWith(".mkv", ignoreCase = true) }
+            } ?: return
+
+            // MKV metadata rewriting can take time; never block the broadcast/UI thread.
+            Thread {
+                try {
+                    val result = Mkvbridge.renameAudioTrackTitles(completedFilePath)
+                    Log.i("PLAY_MAX_MKV", "Download $requestId: $result")
+                    runOnUiThread {
+                        if (result.startsWith("Updated ")) {
+                            Toast.makeText(this, "PLAY MAX audio track titles updated", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } catch (error: Throwable) {
+                    Log.e("PLAY_MAX_MKV", "Could not update MKV audio track titles for $completedFilePath", error)
+                    runOnUiThread {
+                        Toast.makeText(this, "Download complete; audio track titles could not be updated", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.start()
+        }
+    }
+
+    private var playMaxDownloadReceiverRegistered = false
+
+    private fun registerPlayMaxDownloadReceiver() {
+        if (playMaxDownloadReceiverRegistered) return
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(playMaxDownloadCompleteReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(playMaxDownloadCompleteReceiver, filter)
+        }
+        playMaxDownloadReceiverRegistered = true
+    }
+
+    private fun unregisterPlayMaxDownloadReceiver() {
+        if (!playMaxDownloadReceiverRegistered) return
+        runCatching { unregisterReceiver(playMaxDownloadCompleteReceiver) }
+        playMaxDownloadReceiverRegistered = false
+    }
+
     // If the app crashes, the error is saved and shown on screen the next time it opens.
     private fun showCrash(trace: String) {
         val tv = TextView(this).apply {
@@ -433,8 +507,14 @@ class MainActivity : ComponentActivity() {
         setContentView(col)
     }
 
+    override fun onDestroy() {
+        unregisterPlayMaxDownloadReceiver()
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        registerPlayMaxDownloadReceiver()
         val crashPrefs = getSharedPreferences("crash", MODE_PRIVATE)
         val last = crashPrefs.getString("trace", null)
         if (last != null) {
