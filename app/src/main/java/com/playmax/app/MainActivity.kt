@@ -892,14 +892,18 @@ fun App() {
                 // Offer a resolution only when every episode has that resolution.
                 // This prevents a single series download from silently mixing qualities.
                 val episodeMaps = qualityMovie.episodes.map { it.downloadQualityUrls }
-                val commonKeys = episodeMaps.firstOrNull()?.keys.orEmpty().filter { key ->
-                    episodeMaps.all { map -> map.keys.any { normalizeDownloadQuality(it) == normalizeDownloadQuality(key) } }
-                }
-                commonKeys.mapNotNull { key ->
-                    val match = episodeMaps.firstNotNullOfOrNull { map ->
-                        map.entries.firstOrNull { normalizeDownloadQuality(it.key) == normalizeDownloadQuality(key) }
+                val commonKeys = episodeMaps.firstOrNull()?.keys.orEmpty().filter { qualityKey ->
+                    episodeMaps.all { episodeMap ->
+                        episodeMap.keys.any { candidateKey ->
+                            normalizeDownloadQuality(candidateKey) == normalizeDownloadQuality(qualityKey)
+                        }
                     }
-                    match?.let { it.key to it.value }
+                }
+                commonKeys.mapNotNull { qualityKey ->
+                    val matchingEntry = episodeMaps.firstOrNull()?.entries?.firstOrNull { entry ->
+                        normalizeDownloadQuality(entry.key) == normalizeDownloadQuality(qualityKey)
+                    }
+                    matchingEntry?.let { entry -> entry.key to entry.value }
                 }
             } else qualityMovie.downloadQualityUrls.entries.toList()
             val validQualityLinks = qualityEntries.mapNotNull { entry ->
@@ -2822,10 +2826,12 @@ private fun audioLabel(f: Format): String {
 }
 
 private fun subtitleLabel(f: Format): String {
+    // Never expose uploader, website, or legacy branding from container track labels.
+    // Use the parsed language only; unknown tracks receive a neutral PLAY MAX label.
     val language = langName(f)
     return when (language) {
-        "Telugu", "Tamil", "Hindi", "Malayalam", "Kannada" -> "PLAY MAX - $language"
-        else -> language
+        "Telugu", "Tamil", "English", "Hindi", "Malayalam", "Kannada" -> "PLAY MAX - $language"
+        else -> "PLAY MAX - Subtitle"
     }
 }
 
