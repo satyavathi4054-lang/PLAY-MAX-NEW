@@ -730,9 +730,15 @@ fun App() {
                 try {
                     toast("Preparing all series episodes…")
                     episodes.forEach { episode ->
-                        val preferredEpisodeUrl = chosenQuality?.let { quality ->
-                            episode.downloadQualityUrls.entries.firstOrNull { normalizeDownloadQuality(it.key) == quality }?.value
-                        }?.takeIf(::isHttpUrl) ?: episode.downloadQualityUrls.entries.firstOrNull { isHttpUrl(it.value) }?.value
+                        // Download only the exact quality selected in the download dialog.
+                        // Never substitute another quality or the streaming URL.
+                        val preferredEpisodeUrl = if (chosenQuality != null) {
+                            episode.downloadQualityUrls.entries.firstOrNull {
+                                normalizeDownloadQuality(it.key) == chosenQuality && isHttpUrl(it.value)
+                            }?.value
+                        } else {
+                            episode.downloadQualityUrls.entries.firstOrNull { isHttpUrl(it.value) }?.value
+                        }
                         if (preferredEpisodeUrl == null) { skipped++; return@forEach }
                         val (downloadUrl, headers) = resolvePlayMaxStream(preferredEpisodeUrl)
                         val safeSeries = movie.title.replace(Regex("[^A-Za-z0-9 ._-]"), "_").trim().ifBlank { "Series" }
@@ -767,8 +773,15 @@ fun App() {
             return
         }
 
-        val selectedDownload = movie.downloadQualityUrls.entries.firstOrNull { isHttpUrl(it.value) }
-        val sourceUrl = chosenDownloadUrl?.takeIf(::isHttpUrl) ?: selectedDownload?.value
+        // Use the selected quality's download URL only. Streaming URLs are never used here.
+        val selectedDownload = if (chosenQuality != null) {
+            movie.downloadQualityUrls.entries.firstOrNull {
+                normalizeDownloadQuality(it.key) == chosenQuality && isHttpUrl(it.value)
+            }?.value
+        } else {
+            movie.downloadQualityUrls.entries.firstOrNull { isHttpUrl(it.value) }?.value
+        }
+        val sourceUrl = chosenDownloadUrl?.takeIf(::isHttpUrl) ?: selectedDownload
         if (sourceUrl == null) { toast("A valid HTTP/HTTPS download link is not available"); return }
         downloadScope.launch {
             try {
