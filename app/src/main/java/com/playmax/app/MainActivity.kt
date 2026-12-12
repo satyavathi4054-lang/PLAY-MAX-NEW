@@ -601,7 +601,8 @@ fun App() {
                     .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
                 val titleExtension = movie.title.substringAfterLast(".", "")
                     .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
-                val extension = knownExtension ?: titleExtension
+                // Stream pages may hide the real filename extension; this download is an MKV workflow, so keep the saved file recognizable by media players.
+                val extension = knownExtension ?: titleExtension ?: "mkv"
                 val safeTitle = movie.title.replace(Regex("[^A-Za-z0-9 ._-]"), "_").trim().ifBlank { "PLAY_MAX" }
                 val baseName = if (extension != null && safeTitle.endsWith(".$extension", true)) {
                     safeTitle.dropLast(extension.length + 1)
