@@ -2772,14 +2772,11 @@ private fun langName(f: Format): String {
 }
 
 private fun audioLabel(f: Format): String {
-    val ch = when (f.channelCount) {
-        Format.NO_VALUE -> ""
-        2 -> " 2.0"
-        6 -> " 5.1"
-        8 -> " 7.1"
-        else -> " ${f.channelCount}ch"
+    val language = langName(f)
+    return when (language) {
+        "Telugu", "Tamil", "Hindi", "Malayalam", "Kannada" -> "Pay Max - $language"
+        else -> language
     }
-    return langName(f) + ch
 }
 
 private fun fmt(ms: Long): String {
