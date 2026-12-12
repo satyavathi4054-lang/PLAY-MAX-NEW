@@ -2683,19 +2683,19 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 }
             }
             AnimatedVisibility(
-                visible = !showCtl && activeAdjustment == "Volume" && !panel && !screenSizePanel,
+                visible = showCtl && !locked && !panel && !screenSizePanel,
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(Modifier.width(8.dp).height(142.dp).clip(CircleShape).background(Color(0x66888888))) {
+                    Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Box(Modifier.width(4.dp).height(96.dp).clip(CircleShape).background(Color(0x66888888))) {
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                             .fillMaxHeight(volumeLevel.coerceIn(0.02f, 1f))
                             .clip(CircleShape).background(Color.White))
                     }
-                    Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", tint = Color.White, modifier = Modifier.size(25.dp))
                 }
             }
         }
