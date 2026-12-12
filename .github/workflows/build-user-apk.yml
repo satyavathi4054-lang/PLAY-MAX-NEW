@@ -73,9 +73,13 @@ jobs:
         with:
           go-version: '1.24.1'
 
+      # Generate go.sum from go.mod before tests; the bridge source intentionally tracks module requirements.
       - name: Resolve MKV bridge Go dependencies
         working-directory: android
-        run: go mod tidy
+        run: |
+          go mod download
+          go mod tidy
+          test -s go.sum
 
       - name: Run MKV bridge unit tests
         working-directory: android
