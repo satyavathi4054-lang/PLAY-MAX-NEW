@@ -2681,7 +2681,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             }
                             text.forEach { g ->
                                 for (i in 0 until g.length) {
-                                    PanelOption(langName(g.getTrackFormat(i)), g.isTrackSelected(i) && !textOff) {
+                                    PanelOption(subtitleLabel(g.getTrackFormat(i)), g.isTrackSelected(i) && !textOff) {
                                         player.pick(g, i); textOff = false; panel = false
                                     }
                                 }
@@ -2772,6 +2772,14 @@ private fun langName(f: Format): String {
 }
 
 private fun audioLabel(f: Format): String {
+    val language = langName(f)
+    return when (language) {
+        "Telugu", "Tamil", "Hindi", "Malayalam", "Kannada" -> "Pay Max - $language"
+        else -> language
+    }
+}
+
+private fun subtitleLabel(f: Format): String {
     val language = langName(f)
     return when (language) {
         "Telugu", "Tamil", "Hindi", "Malayalam", "Kannada" -> "Pay Max - $language"
