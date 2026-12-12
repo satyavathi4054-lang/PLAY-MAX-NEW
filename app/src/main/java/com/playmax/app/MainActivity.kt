@@ -1341,6 +1341,24 @@ private fun readDownloadState(context: Context, requestId: Long): DownloadUiStat
     }
 }
 
+private fun aggregateDownloadStates(states: List<DownloadUiState>): DownloadUiState {
+    if (states.isEmpty()) return DownloadUiState(status = android.app.DownloadManager.STATUS_FAILED)
+    val downloaded = states.sumOf { it.downloadedBytes.coerceAtLeast(0L) }
+    val knownTotals = states.filter { it.totalBytes > 0L }.sumOf { it.totalBytes }
+    val allFinished = states.all {
+        it.status == android.app.DownloadManager.STATUS_SUCCESSFUL ||
+            it.status == android.app.DownloadManager.STATUS_FAILED
+    }
+    val status = when {
+        states.all { it.status == android.app.DownloadManager.STATUS_SUCCESSFUL } -> android.app.DownloadManager.STATUS_SUCCESSFUL
+        allFinished -> android.app.DownloadManager.STATUS_FAILED
+        states.any { it.status == android.app.DownloadManager.STATUS_RUNNING } -> android.app.DownloadManager.STATUS_RUNNING
+        states.any { it.status == android.app.DownloadManager.STATUS_PAUSED } -> android.app.DownloadManager.STATUS_PAUSED
+        else -> android.app.DownloadManager.STATUS_PENDING
+    }
+    return DownloadUiState(status, downloaded, if (knownTotals > 0L) knownTotals else -1L)
+}
+
 @Composable
 fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) {
     val context = LocalContext.current
@@ -1376,14 +1394,20 @@ fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) 
                 contentPadding = PaddingValues(bottom = 18.dp)
             ) {
                 items(movies, key = { it.id }) { movie ->
-                    val requestId = store.downloadRequestId(movie.id)
-                    var state by remember(movie.id, requestId) { mutableStateOf(readDownloadState(context, requestId)) }
-                    LaunchedEffect(movie.id, requestId) {
+                    val episodeRequestIds = store.episodeDownloadRequestIds(movie.id)
+                    val requestIds = if (movie.series && episodeRequestIds.isNotEmpty()) episodeRequestIds else listOf(store.downloadRequestId(movie.id))
+                    var state by remember(movie.id, requestIds) {
+                        mutableStateOf(aggregateDownloadStates(requestIds.map { readDownloadState(context, it) }))
+                    }
+                    LaunchedEffect(movie.id, requestIds) {
                         while (true) {
-                            state = readDownloadState(context, requestId)
-                            if (state.status == android.app.DownloadManager.STATUS_SUCCESSFUL ||
-                                state.status == android.app.DownloadManager.STATUS_FAILED) break
-                            delay(250)
+                            val current = requestIds.map { readDownloadState(context, it) }
+                            state = aggregateDownloadStates(current)
+                            if (current.isNotEmpty() && current.all {
+                                it.status == android.app.DownloadManager.STATUS_SUCCESSFUL ||
+                                    it.status == android.app.DownloadManager.STATUS_FAILED
+                            }) break
+                            delay(700)
                         }
                     }
                     val complete = state.status == android.app.DownloadManager.STATUS_SUCCESSFUL
