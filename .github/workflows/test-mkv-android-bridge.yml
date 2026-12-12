@@ -39,6 +39,10 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
           gomobile init
 
+      - name: Register gomobile tool dependency
+        working-directory: android
+        run: go get -tool golang.org/x/mobile/cmd/gobind@latest
+
       - name: Resolve dependencies
         working-directory: android
         run: go mod tidy
