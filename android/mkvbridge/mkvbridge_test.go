@@ -6,18 +6,17 @@ import "testing"
 
 func TestPlayMaxTrackNameUsesSingleBrandAndLanguage(t *testing.T) {
 	tests := []struct {
-		name, input, language, want string
+		name, input, language, channels, want string
 	}{
-		{"replace source channel and discard extra details", "Movie Blaster - Telugu - DDP5.1", "Telugu", "Pay Max - Telugu"},
-		{"replace arbitrary source brand", "HDhub Telugu", "Telugu", "Pay Max - Telugu"},
-		{"do not duplicate existing brand or language", "Pay Max - Telugu - Telugu", "Telugu", "Pay Max - Telugu"},
-		{"replace source title for Tamil", "Movie Blaster - Tamil", "Tamil", "Pay Max - Tamil"},
-		{"replace source title for Hindi", "Original Hindi Audio", "Hindi", "Pay Max - Hindi"},
-		{"no title", "", "Telugu", "Pay Max - Telugu"},
+		{"Telugu 5.1 remains distinct", "Uploader Telugu", "Telugu", "5.1(side)", "PLAY MAX - Telugu - 5.1"},
+		{"Telugu stereo remains distinct", "Uploader Telugu", "Telugu", "stereo", "PLAY MAX - Telugu - 2.0"},
+		{"mono is identified", "Uploader Tamil", "Tamil", "mono", "PLAY MAX - Tamil - 1.0"},
+		{"unknown layout keeps language", "Uploader Hindi", "Hindi", "", "PLAY MAX - Hindi"},
+		{"no source title", "", "Telugu", "stereo", "PLAY MAX - Telugu - 2.0"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := playMaxTrackName(tt.input, tt.language); got != tt.want {
+			if got := playMaxTrackName(tt.input, tt.language, tt.channels); got != tt.want {
 				t.Fatalf("playMaxTrackName() = %q, want %q", got, tt.want)
 			}
 		})
