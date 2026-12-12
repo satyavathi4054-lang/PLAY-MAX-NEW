@@ -190,7 +190,7 @@ private val Grey = Color(0xFF9A9A9A)
 
 data class Person(val name: String, val role: String, val photo: String = "")
 
-data class Episode(val id: String, val number: Int, val title: String, val url: String, val season: Int = 1, val poster: String = "")
+data class Episode(val id: String, val number: Int, val title: String, val url: String, val season: Int = 1, val poster: String = "", val downloadQualityUrls: Map<String, String> = emptyMap())
 
 data class Movie(
     val id: Int,
@@ -498,7 +498,12 @@ class MainActivity : ComponentActivity() {
                                                 ?: "Episode ${ep.getLong("number") ?: ep.getLong("episodeNumber") ?: 1L}",
                                             url = url,
                                             season = (ep.getLong("season") ?: ep.getLong("seasonNumber") ?: (doc.getLong("season") ?: 1L)).toInt(),
-                                            poster = ep.getString("poster") ?: ep.getString("thumbnail") ?: ep.getString("image") ?: ep.getString("poster_url") ?: ""
+                                            poster = ep.getString("poster") ?: ep.getString("thumbnail") ?: ep.getString("image") ?: ep.getString("poster_url") ?: "",
+                                            downloadQualityUrls = ((ep.get("downloadQualityUrls") ?: ep.get("download_quality_urls") ?: ep.get("downloadLinks")) as? Map<*, *>)?.mapNotNull { (key, value) ->
+                                                val quality = key?.toString()?.trim().orEmpty()
+                                                val link = value?.toString()?.trim().orEmpty()
+                                                if (quality.isNotBlank() && link.isNotBlank()) quality to link else null
+                                            }?.toMap() ?: emptyMap()
                                         )
                                     }.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
                                     MOVIES = MOVIES.map { movie -> if (movie.firestoreId == doc.id) movie.copy(episodes = episodes) else movie }
@@ -559,6 +564,28 @@ fun Root() {
     }
 }
 
+private fun normalizeDownloadQuality(raw: String): String? {
+    val value = raw.trim().uppercase(Locale.ROOT).replace(" ", "")
+    return when {
+        Regex("(^|[^0-9])1080(P|HD)?([^0-9]|$)").containsMatchIn(value) -> "1080p"
+        Regex("(^|[^0-9])720(P|HD)?([^0-9]|$)").containsMatchIn(value) -> "720p"
+        Regex("(^|[^0-9])480(P|HD)?([^0-9]|$)").containsMatchIn(value) -> "480p"
+        else -> null
+    }
+}
+
+private fun qualityRank(entry: Pair<String, String>): Int = when (entry.first) {
+    "1080p" -> 3
+    "720p" -> 2
+    "480p" -> 1
+    else -> 0
+}
+
+private fun isValidDownloadHttpUrl(value: String): Boolean = runCatching {
+    val parsed = URL(value.trim())
+    (parsed.protocol.equals("http", true) || parsed.protocol.equals("https", true)) && parsed.host.isNotBlank()
+}.getOrDefault(false)
+
 // ---------------------------------------------------------------- app shell
 
 @Composable
@@ -586,7 +613,7 @@ fun App() {
         store.setIds("list", myList.toList())
     }
 
-    fun toggleDownload(id: Int, chosenDownloadUrl: String? = null) {
+    fun toggleDownload(id: Int, chosenDownloadUrl: String? = null, chosenQuality: String? = null) {
         val movie = movieById(id)
         fun isHttpUrl(value: String): Boolean = runCatching {
             val parsed = URL(value.trim())
@@ -606,7 +633,8 @@ fun App() {
                     episodes.forEach { episode ->
                         val episodeUrl = episode.url.trim()
                         if (!isHttpUrl(episodeUrl)) { skipped++; return@forEach }
-                        val (downloadUrl, headers) = resolvePlayMaxStream(episodeUrl)
+                        val preferredEpisodeUrl = chosenQuality?.let { quality -> episode.downloadQualityUrls.entries.firstOrNull { normalizeDownloadQuality(it.key) == quality }?.value }?.takeIf(::isHttpUrl) ?: episodeUrl
+                        val (downloadUrl, headers) = resolvePlayMaxStream(preferredEpisodeUrl)
                         val safeSeries = movie.title.replace(Regex("[^A-Za-z0-9 ._-]"), "_").trim().ifBlank { "Series" }
                         val episodeCode = "S%02dE%02d".format(Locale.US, episode.season.coerceAtLeast(1), episode.number.coerceAtLeast(1))
                         val safeEpisodeTitle = episode.title.replace(Regex("[^A-Za-z0-9 ._-]"), " ").replace(Regex("\\s+"), " ").trim()
@@ -755,18 +783,13 @@ fun App() {
         val qualityMovieId = downloadQualityMovieId
         if (qualityMovieId != null) {
             val qualityMovie = movieById(qualityMovieId)
-            val validQualityLinks = qualityMovie.downloadQualityUrls.entries.filter { entry ->
-                entry.key.isNotBlank() && runCatching {
-                    val u = URL(entry.value.trim())
-                    (u.protocol.equals("http", true) || u.protocol.equals("https", true)) && u.host.isNotBlank()
-                }.getOrDefault(false)
-            }.sortedByDescending { entry -> Regex("\\d+").find(entry.key)?.value?.toIntOrNull() ?: 0 }
-            val streamIsValid = runCatching {
-                val u = URL(qualityMovie.url.trim())
-                (u.protocol.equals("http", true) || u.protocol.equals("https", true)) && u.host.isNotBlank()
-            }.getOrDefault(false)
-            val options = if (validQualityLinks.isNotEmpty()) validQualityLinks.map { Triple(it.key, it.value, true) }
-                else if (streamIsValid) listOf(Triple("Available quality", qualityMovie.url, false)) else emptyList()
+            val validQualityLinks = qualityMovie.downloadQualityUrls.entries.mapNotNull { entry ->
+                val quality = normalizeDownloadQuality(entry.key) ?: return@mapNotNull null
+                if (isValidDownloadHttpUrl(entry.value)) quality to entry.value.trim() else null
+            }.distinctBy { it.first }.sortedByDescending { qualityRank(it) }
+            val streamIsValid = isValidDownloadHttpUrl(qualityMovie.url)
+            val options = if (validQualityLinks.isNotEmpty()) validQualityLinks.map { Triple(it.first, it.second, true) }
+                else if (streamIsValid) listOf(Triple("Streaming link", qualityMovie.url.trim(), false)) else emptyList()
             Dialog(onDismissRequest = { downloadQualityMovieId = null }) {
                 Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF202020)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -780,7 +803,7 @@ fun App() {
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF303030))
                                         .clickable {
                                             downloadQualityMovieId = null
-                                            toggleDownload(qualityMovieId, url)
+                                            toggleDownload(qualityMovieId, url, normalizeDownloadQuality(label))
                                         }.padding(horizontal = 14.dp, vertical = 15.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
