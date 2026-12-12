@@ -2667,19 +2667,19 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         // Fixed, separate side rails: brightness on the far left, volume on the far right.
         Box(Modifier.fillMaxSize()) {
             AnimatedVisibility(
-                visible = !showCtl && activeAdjustment == "Brightness" && !panel && !screenSizePanel,
+                visible = showCtl && !locked && !panel && !screenSizePanel,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 14.dp)
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(Modifier.width(8.dp).height(142.dp).clip(CircleShape).background(Color(0x66888888))) {
+                    Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Box(Modifier.width(4.dp).height(96.dp).clip(CircleShape).background(Color(0x66888888))) {
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                             .fillMaxHeight(brightnessLevel.coerceIn(0.02f, 1f))
                             .clip(CircleShape).background(Color.White))
                     }
-                    Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White, modifier = Modifier.size(25.dp))
                 }
             }
             AnimatedVisibility(
@@ -2795,7 +2795,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         }
                         PlayerAction(Icons.Filled.Lock, "Lock") { locked = true; showCtl = false }
                         if (episode != null && !trailer) {
-                            PlayerAction(Icons.Filled.Movie, "Episodes") { onNext() }
+                            PlayerAction(Icons.Filled.Movie, "Fit / Zoom") { screenSizePanel = true; touch++ }
                         }
                         PlayerAction(Icons.Filled.Subtitles, "Audio") { panel = true; touch++ }
                         if (episode != null && !trailer) {
