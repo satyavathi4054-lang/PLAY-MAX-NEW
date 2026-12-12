@@ -32,7 +32,14 @@ func RenameAudioTrackTitles(path string) (string, error) {
 		} else if track.LanguagePresent {
 			lang = track.Language
 		}
-		if label := playMaxLanguageLabel(lang); label != "" {
+		label := playMaxLanguageLabel(lang)
+		// Some MKV files leave the language field empty/undefined but include
+		// a clear language token in the track title (for example "@MoviesU2 - Telugu").
+		// Use only an exact supported language token; never infer from uploader names.
+		if label == "" {
+			label = playMaxLanguageFromTrackName(track.Name)
+		}
+		if label != "" {
 			expected[i] = playMaxTrackName(track.Name, label)
 		}
 	}
