@@ -757,7 +757,12 @@ fun App() {
                 val parsed = URL(downloadUrl)
                 val sourceName = fetchPlayMaxSourceFilename(downloadUrl, headers) ?: parsed.path.substringAfterLast("/", "").takeIf { it.contains('.') }
                 val rawBaseName = (sourceName ?: movie.title).substringBeforeLast('.', (sourceName ?: movie.title))
-                val cleanedBaseName = rawBaseName.replace(Regex("(?i)https?://\\S+|www\\.\\S+"), " ")
+                // Drop any uploader/group prefix before the actual movie title (e.g. "Tamil MBN - ").
+                // Keep the movie title and the useful release/quality details that follow it.
+                val movieTitle = movie.title.trim()
+                val titleStart = rawBaseName.indexOf(movieTitle, ignoreCase = true)
+                val titleBasedName = if (titleStart >= 0) rawBaseName.substring(titleStart) else rawBaseName
+                val cleanedBaseName = titleBasedName.replace(Regex("(?i)https?://\\S+|www\\.\\S+"), " ")
                     .replace(Regex("(?i)\\b[a-z0-9-]+\\.(com|net|org|in|io|to)\\b"), " ")
                     .replace(Regex("(?i)@[A-Za-z0-9_]+"), " ").replace(Regex("(?i)\\b\\d+(?:\\.\\d+)?\\s*(GB|GiB|MB|MiB)\\b"), " ")
                     .replace(Regex("[\\[\\]{}()]")) { it.value }.replace(Regex("\\s+[-_.]\\s*$"), "")
