@@ -1763,7 +1763,7 @@ fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) 
                                             status == android.app.DownloadManager.STATUS_PAUSED
                                     }
                                     if (unfinishedIds.isNotEmpty()) {
-                                        runCatching { manager.cancel(*unfinishedIds.toLongArray()) }
+                                        runCatching { manager.remove(*unfinishedIds.toLongArray()) }
                                     }
                                     // Clear saved request IDs, but never delete completed files.
                                     store.saveDownloadRequestId(movie.id, -1L)
