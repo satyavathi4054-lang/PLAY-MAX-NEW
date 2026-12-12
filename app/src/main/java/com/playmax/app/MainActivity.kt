@@ -1655,7 +1655,12 @@ fun HomeScreen(
             }
         }
         item { Shelf("Web series", shown.filter { it.series }, onOpen) }
-        item { Shelf("New releases", shown.reversed(), onOpen) }
+        item {
+            val newestFirst = shown.sortedByDescending { movie ->
+                movie.uploadedAtMillis.takeIf { it > 0L } ?: movie.newHotPublishedAtMillis
+            }
+            Shelf("New releases", newestFirst, onOpen)
+        }
         item { Spacer(Modifier.height(24.dp)) }
     }
 }
