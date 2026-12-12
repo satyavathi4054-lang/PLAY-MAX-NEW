@@ -24,7 +24,13 @@ func RenameAudioTrackTitles(path string) (string, error) {
 	expected := make(map[int]string)
 	for i := range source.Tracks {
 		track := &source.Tracks[i]
-		if track.Type != matroska.AudioTrack {
+		switch track.Type {
+		case matroska.VideoTrack, matroska.SubtitleTrack:
+			expected[i] = "PlayMax"
+			continue
+		case matroska.AudioTrack:
+			// Audio titles are normalized below; other track types are preserved.
+		default:
 			continue
 		}
 		lang := ""
@@ -44,10 +50,6 @@ func RenameAudioTrackTitles(path string) (string, error) {
 			expected[i] = playMaxTrackName(track.Name, label, track.ChannelLayout())
 		}
 	}
-	if len(expected) == 0 {
-		return "No audio tracks with a supported, explicitly declared language were found.", nil
-	}
-
 	dir := filepath.Dir(path)
 	base := filepath.Base(path)
 	tempPath := filepath.Join(dir, "."+base+".playmax-metadata-tmp")
@@ -64,8 +66,12 @@ func RenameAudioTrackTitles(path string) (string, error) {
 	defer os.Remove(tempPath)
 
 	err = matroska.EditMetadata(ctx, path, tempPath, func(file *matroska.Container) {
+		// Normalize the Segment (global) title as well as every video and
+		// subtitle TrackName. This prevents uploader tags such as @MoviesU2
+		// from leaking into VLC/MX Player while preserving language metadata.
+		file.Info.Title = "PlayMax"
 		for i := range file.Tracks {
-			if title, ok := expected[i]; ok && file.Tracks[i].Type == matroska.AudioTrack {
+			if title, ok := expected[i]; ok {
 				file.Tracks[i].Name = title
 			}
 		}
@@ -81,9 +87,12 @@ func RenameAudioTrackTitles(path string) (string, error) {
 	if len(verified.Tracks) != len(source.Tracks) {
 		return "", fmt.Errorf("track count changed during metadata edit; original download was left unchanged")
 	}
+	if verified.Info.Title != "PlayMax" {
+		return "", fmt.Errorf("global title verification failed; original download was left unchanged")
+	}
 	for index, title := range expected {
-		if index >= len(verified.Tracks) || verified.Tracks[index].Type != matroska.AudioTrack || verified.Tracks[index].Name != title {
-			return "", fmt.Errorf("audio title verification failed; original download was left unchanged")
+		if index >= len(verified.Tracks) || verified.Tracks[index].Type != source.Tracks[index].Type || verified.Tracks[index].Name != title {
+			return "", fmt.Errorf("track title verification failed; original download was left unchanged")
 		}
 	}
 
@@ -109,7 +118,7 @@ func RenameAudioTrackTitles(path string) (string, error) {
 	if err := os.Rename(tempPath, path); err != nil {
 		return "", fmt.Errorf("atomic replacement failed; original download was left unchanged: %w", err)
 	}
-	return fmt.Sprintf("Updated %d audio track title(s).", len(expected)), nil
+	return fmt.Sprintf("Updated PlayMax global title and %d track title(s).", len(expected)), nil
 }
 
 func playMaxTrackName(_ string, languageLabel string, channelLayout string) string {
