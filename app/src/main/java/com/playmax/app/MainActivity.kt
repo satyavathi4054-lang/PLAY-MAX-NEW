@@ -91,6 +91,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -146,6 +147,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -571,6 +573,7 @@ fun App() {
     var chip by rememberSaveable { mutableIntStateOf(0) }
     var detailId by rememberSaveable { mutableStateOf<Int?>(null) }
     var playReq by remember { mutableStateOf<PlayReq?>(null) }
+    var downloadQualityMovieId by remember { mutableStateOf<Int?>(null) }
 
     fun toast(msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 
@@ -583,7 +586,7 @@ fun App() {
         store.setIds("list", myList.toList())
     }
 
-    fun toggleDownload(id: Int) {
+    fun toggleDownload(id: Int, chosenDownloadUrl: String? = null) {
         val movie = movieById(id)
         fun isHttpUrl(value: String): Boolean = runCatching {
             val parsed = URL(value.trim())
@@ -637,7 +640,7 @@ fun App() {
         }
 
         val selectedDownload = movie.downloadQualityUrls.entries.firstOrNull { isHttpUrl(it.value) }
-        val sourceUrl = selectedDownload?.value ?: movie.url.takeIf(::isHttpUrl)
+        val sourceUrl = chosenDownloadUrl?.takeIf(::isHttpUrl) ?: selectedDownload?.value ?: movie.url.takeIf(::isHttpUrl)
         if (sourceUrl == null) { toast("A valid HTTP/HTTPS download link is not available"); return }
         downloadScope.launch {
             try {
@@ -703,7 +706,10 @@ fun App() {
                 onBack = { detailId = null },
                 onPlay = { trailer, episode -> playReq = PlayReq(did, trailer, episode) },
                 onList = { toggleList(did) },
-                onDownload = { toggleDownload(did) },
+                onDownload = {
+                    val movie = movieById(did)
+                    if (movie.series) toggleDownload(did) else downloadQualityMovieId = did
+                },
                 onOpen = { detailId = it },
                 onShare = {
                     val share = Intent(Intent.ACTION_SEND).apply {
@@ -744,6 +750,53 @@ fun App() {
                     }
                 }
                 BottomNav(tab) { tab = it }
+            }
+        }
+        val qualityMovieId = downloadQualityMovieId
+        if (qualityMovieId != null) {
+            val qualityMovie = movieById(qualityMovieId)
+            val validQualityLinks = qualityMovie.downloadQualityUrls.entries.filter { entry ->
+                entry.key.isNotBlank() && runCatching {
+                    val u = URL(entry.value.trim())
+                    (u.protocol.equals("http", true) || u.protocol.equals("https", true)) && u.host.isNotBlank()
+                }.getOrDefault(false)
+            }.sortedByDescending { entry -> Regex("\\d+").find(entry.key)?.value?.toIntOrNull() ?: 0 }
+            val streamIsValid = runCatching {
+                val u = URL(qualityMovie.url.trim())
+                (u.protocol.equals("http", true) || u.protocol.equals("https", true)) && u.host.isNotBlank()
+            }.getOrDefault(false)
+            val options = if (validQualityLinks.isNotEmpty()) validQualityLinks.map { Triple(it.key, it.value, true) }
+                else if (streamIsValid) listOf(Triple("Available quality", qualityMovie.url, false)) else emptyList()
+            Dialog(onDismissRequest = { downloadQualityMovieId = null }) {
+                Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF202020)) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Select Download Quality", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("Choose an available version", color = Grey, fontSize = 13.sp)
+                        if (options.isEmpty()) {
+                            Text("No download links are available.", color = Grey, fontSize = 14.sp)
+                        } else {
+                            options.forEach { (label, url, isExplicitQuality) ->
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF303030))
+                                        .clickable {
+                                            downloadQualityMovieId = null
+                                            toggleDownload(qualityMovieId, url)
+                                        }.padding(horizontal = 14.dp, vertical = 15.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(label.uppercase(Locale.ROOT), color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(if (isExplicitQuality) "Direct download link" else "Using streaming link", color = Grey, fontSize = 11.sp)
+                                    }
+                                    Icon(Icons.Filled.Download, contentDescription = "Download $label", tint = Red)
+                                }
+                            }
+                        }
+                        TextButton(onClick = { downloadQualityMovieId = null }, modifier = Modifier.align(Alignment.End)) {
+                            Text("CANCEL", color = Color.White)
+                        }
+                    }
+                }
             }
         }
     }
