@@ -100,29 +100,6 @@ jobs:
           cd ../extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app
           printf "\\ndependencies { implementation files('libs/mkvbridge.aar') }\\n" >> build.gradle
           test -s libs/mkvbridge.aar
-          echo "Generated MKV bridge Java API:"
-          unzip -p libs/mkvbridge.aar classes.jar > /tmp/mkvbridge-classes.jar
-          jar tf /tmp/mkvbridge-classes.jar | sort
-          while IFS= read -r classfile; do
-            case "$classfile" in *.class) javap -classpath /tmp/mkvbridge-classes.jar "${classfile%.class}" 2>/dev/null || true ;; esac
-          done < <(jar tf /tmp/mkvbridge-classes.jar | grep '\.class
-          grep -q "implementation files('libs/mkvbridge.aar')" build.gradle
-
-      - name: Use latest repository MainActivity in Android project
-        run: |
-          cp app/src/main/java/com/playmax/app/MainActivity.kt extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt
-
-      - name: Build debug APK
-        working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
-        run: gradle --no-daemon :app:assembleDebug
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PLAY-MAX-User-debug-apk
-          path: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
- | sort)
           grep -q "implementation files('libs/mkvbridge.aar')" build.gradle
 
       - name: Use latest repository MainActivity in Android project
