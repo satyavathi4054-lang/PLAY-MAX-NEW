@@ -1650,9 +1650,9 @@ fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) 
             Modifier.fillMaxWidth().background(Color(0xFF1C1C1C)).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Smart Downloads", color = Color(0xFFE5E5E5), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("Downloads", color = Color(0xFFE5E5E5), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(7.dp))
-            Text("• On", color = Color(0xFFAAAAAA), fontSize = 15.sp)
+            Text("• Managed by Android", color = Color(0xFFAAAAAA), fontSize = 14.sp)
         }
 
         if (movies.isEmpty()) {
