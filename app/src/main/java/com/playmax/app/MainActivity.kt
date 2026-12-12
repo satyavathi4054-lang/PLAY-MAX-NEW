@@ -684,7 +684,9 @@ fun App() {
             if (episodes.isEmpty()) { toast("No episodes are available for this series"); return }
             downloadScope.launch {
                 val manager = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                val requestIds = store.episodeDownloadRequestIds(movie.id).toMutableList()
+                val originalRequestIds = store.episodeDownloadRequestIds(movie.id)
+                val requestIds = originalRequestIds.toMutableList()
+                val newlyQueuedIds = mutableListOf<Long>()
                 var started = 0
                 var skipped = 0
                 try {
@@ -714,7 +716,9 @@ fun App() {
                             .setAllowedOverMetered(true).setAllowedOverRoaming(false).setMimeType("video/x-matroska")
                             .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_MOVIES, "PLAY MAX/$safeSeries/$filename")
                         headers.forEach { (name, value) -> request.addRequestHeader(name, value) }
-                        requestIds.add(manager.enqueue(request))
+                        val requestId = manager.enqueue(request)
+                        requestIds.add(requestId)
+                        newlyQueuedIds.add(requestId)
                         started++
                         store.saveEpisodeDownloadRequestIds(movie.id, requestIds)
                     }
@@ -733,9 +737,17 @@ fun App() {
                         }
                     }
                 } catch (error: Exception) {
-                    store.saveEpisodeDownloadRequestIds(movie.id, requestIds)
+                    // Roll back only the requests created by this attempt; keep any earlier episode downloads.
+                    if (newlyQueuedIds.isNotEmpty()) {
+                        runCatching { manager.remove(*newlyQueuedIds.toLongArray()) }
+                    }
+                    store.saveEpisodeDownloadRequestIds(movie.id, originalRequestIds)
+                    if (originalRequestIds.isEmpty()) {
+                        downloads.remove(movie.id)
+                        store.setIds("dl", downloads.toList())
+                    }
                     Log.e("PLAY_MAX_DOWNLOAD", "Series download setup failed for ${movie.title}", error)
-                    toast("Queued $started episodes. Remaining episodes could not be prepared.")
+                    toast("Series download could not be prepared. No partial episode downloads were left queued.")
                 }
             }
             return
