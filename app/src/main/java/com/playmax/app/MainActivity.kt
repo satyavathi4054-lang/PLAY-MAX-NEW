@@ -2703,27 +2703,22 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         // PLAY MAX reference player layout supplied by the user.
         AnimatedVisibility(visible = showCtl && !locked && !panel, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
-                // Reference-matched header: back, title/episode, lock and settings.
+                // Reference layout: cast indicator at left, centred episode title, close at right.
                 Row(
                     Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
-                        .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 22.dp),
+                        .background(Brush.verticalGradient(listOf(Color(0x55000000), Color.Transparent)))
+                        .padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onExit, modifier = Modifier.size(42.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(30.dp))
+                    Icon(Icons.Filled.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(20.dp))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Text(
+                            if (episode != null && !trailer) "S${episode.season}:E${episode.number} • ${episode.title}" else m.title,
+                            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1
+                        )
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text(m.title.lowercase().replaceFirstChar { it.titlecase() }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        if (episode != null && !trailer) {
-                            Text("S${episode.season}:E${episode.number} • ${episode.title.lowercase().replaceFirstChar { it.titlecase() }}", color = Color(0xFFCCCCCC), fontSize = 14.sp, maxLines = 1)
-                        }
-                    }
-                    IconButton(onClick = { locked = true; showCtl = false }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Filled.Lock, contentDescription = "Lock player controls", tint = Color.White, modifier = Modifier.size(25.dp))
-                    }
-                    IconButton(onClick = { panel = true; showCtl = true; touch++ }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Filled.Tune, contentDescription = "Player settings", tint = Color.White, modifier = Modifier.size(27.dp))
+                    IconButton(onClick = onExit, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = "Close player", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
 
@@ -2793,16 +2788,18 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Reference-matched bottom row: Speed, Audio, Lock, Fit/Zoom.
+                        // Compact reference-style action row.
                         PlayerAction(Icons.Filled.Speed, "Speed (${SPEEDS[speedIdx]}x)") {
                             speedIdx = (speedIdx + 1) % SPEEDS.size
                             player.setPlaybackSpeed(SPEEDS[speedIdx]); touch++
                         }
-                        PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true; touch++ }
                         PlayerAction(Icons.Filled.Lock, "Lock") { locked = true; showCtl = false }
-                        PlayerAction(Icons.Filled.Movie, "Fit / Zoom") { screenSizePanel = true; touch++ }
                         if (episode != null && !trailer) {
-                            PlayerAction(Icons.Filled.SkipNext, "Next Ep.") { onNext() }
+                            PlayerAction(Icons.Filled.Movie, "Episodes") { onNext() }
+                        }
+                        PlayerAction(Icons.Filled.Subtitles, "Audio") { panel = true; touch++ }
+                        if (episode != null && !trailer) {
+                            PlayerAction(Icons.Filled.SkipNext, "Next Episode") { onNext() }
                         }
                     }
                 }
