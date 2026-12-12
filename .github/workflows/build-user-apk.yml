@@ -91,6 +91,7 @@ jobs:
           tree.write(manifest, encoding="utf-8", xml_declaration=True)
           res = project / "app/src/main/res"
           (res / "drawable").mkdir(parents=True, exist_ok=True)
+          (res / "values").mkdir(parents=True, exist_ok=True)
           (res / "values-v31").mkdir(parents=True, exist_ok=True)
           (res / "drawable/playmax_splash_icon.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
