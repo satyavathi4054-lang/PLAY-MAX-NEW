@@ -1891,13 +1891,21 @@ fun PosterGrid(list: List<Movie>, onOpen: (Int) -> Unit) {
 fun SearchScreen(onOpen: (Int) -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
     // Coming Soon titles belong only in New & Hot until they are published.
-    val result = MOVIES.filter { it.title.contains(q, true) || it.genre.contains(q, true) }
+    val result = MOVIES.filter { movie ->
+        q.isBlank() ||
+            movie.title.contains(q.trim(), ignoreCase = true) ||
+            movie.genre.contains(q.trim(), ignoreCase = true) ||
+            movie.director.name.contains(q.trim(), ignoreCase = true) ||
+            movie.cast.any { person -> person.name.contains(q.trim(), ignoreCase = true) } ||
+            movie.langs.any { language -> language.contains(q.trim(), ignoreCase = true) } ||
+            movie.year.contains(q.trim(), ignoreCase = true)
+    }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = q,
             onValueChange = { q = it },
             singleLine = true,
-            placeholder = { Text("Search for a movie, series or genre", color = Grey) },
+            placeholder = { Text("Search title, actor, director, language or genre", color = Grey) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Grey) },
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF333333),
