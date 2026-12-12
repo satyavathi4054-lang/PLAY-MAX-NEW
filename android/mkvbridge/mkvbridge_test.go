@@ -8,10 +8,11 @@ func TestPlayMaxTrackNameUsesSingleBrandAndLanguage(t *testing.T) {
 	tests := []struct {
 		name, input, language, want string
 	}{
-		{"replace source channel", "U TV - Telugu - DDP5.1 640kb/s", "Telugu", "Pay Max - Telugu - DDP5.1 640kb/s"},
-		{"replace arbitrary source brand", "HDhub - Telugu - DDP5.1 640kb/s", "Telugu", "Pay Max - Telugu - DDP5.1 640kb/s"},
-		{"do not duplicate existing brand", "Pay Max - Telugu - DDP5.1 640kb/s", "Telugu", "Pay Max - Telugu - DDP5.1 640kb/s"},
-		{"remove repeated language", "U TV - Telugu - DDP5.1 640kb/s - Telugu", "Telugu", "Pay Max - Telugu - DDP5.1 640kb/s"},
+		{"replace source channel and discard extra details", "Movie Blaster - Telugu - DDP5.1", "Telugu", "Pay Max - Telugu"},
+		{"replace arbitrary source brand", "HDhub Telugu", "Telugu", "Pay Max - Telugu"},
+		{"do not duplicate existing brand or language", "Pay Max - Telugu - Telugu", "Telugu", "Pay Max - Telugu"},
+		{"replace source title for Tamil", "Movie Blaster - Tamil", "Tamil", "Pay Max - Tamil"},
+		{"replace source title for Hindi", "Original Hindi Audio", "Hindi", "Pay Max - Hindi"},
 		{"no title", "", "Telugu", "Pay Max - Telugu"},
 	}
 	for _, tt := range tests {
