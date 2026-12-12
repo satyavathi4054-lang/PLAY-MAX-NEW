@@ -1590,7 +1590,7 @@ fun DownloadsScreen(movies: List<Movie>, store: Store, onRemove: (Int) -> Unit) 
                             Modifier.weight(1f).padding(start = 15.dp, end = 10.dp),
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text(movie.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                            Text(movie.title.trim().lowercase(Locale.ROOT).split(Regex("\\s+")).joinToString(" ") { word -> word.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() } }, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                             Spacer(Modifier.height(5.dp))
                             val sizeLabel = if (state.totalBytes > 0L) {
                                 String.format(Locale.US, "%.2f GB", state.totalBytes / 1_073_741_824.0)
