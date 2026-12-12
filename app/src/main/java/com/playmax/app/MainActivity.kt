@@ -438,7 +438,13 @@ class MainActivity : ComponentActivity() {
                 val uriIndex = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
                 if (uriIndex < 0) return@use null
                 val localUri = cursor.getString(uriIndex)?.takeIf { it.isNotBlank() } ?: return@use null
-                Uri.parse(localUri).takeIf { it.toString().endsWith(".mkv", ignoreCase = true) }
+                val mimeIndex = cursor.getColumnIndex(DownloadManager.COLUMN_MEDIA_TYPE)
+                val mimeType = if (mimeIndex >= 0) cursor.getString(mimeIndex).orEmpty() else ""
+                val uri = Uri.parse(localUri)
+                uri.takeIf {
+                    mimeType.equals("video/x-matroska", true) ||
+                        it.toString().endsWith(".mkv", ignoreCase = true)
+                }
             } ?: return
 
             // The DownloadManager URI may be content://, not a filesystem path.
@@ -738,7 +744,7 @@ fun App() {
                             .setTitle("$safeSeries $episodeCode")
                             .setDescription("PLAY MAX • ${episode.season} season • Episode ${episode.number}")
                             .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                            .setAllowedOverMetered(true).setAllowedOverRoaming(false).setMimeType("video/*")
+                            .setAllowedOverMetered(true).setAllowedOverRoaming(false).setMimeType("video/x-matroska")
                             .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_MOVIES, "PLAY MAX/$safeSeries/$filename")
                         headers.forEach { (name, value) -> request.addRequestHeader(name, value) }
                         requestIds.add(manager.enqueue(request))
@@ -883,7 +889,18 @@ fun App() {
         if (qualityMovieId != null) {
             val qualityMovie = movieById(qualityMovieId)
             val qualityEntries = if (qualityMovie.series) {
-                qualityMovie.episodes.flatMap { it.downloadQualityUrls.entries }
+                // Offer a resolution only when every episode has that resolution.
+                // This prevents a single series download from silently mixing qualities.
+                val episodeMaps = qualityMovie.episodes.map { it.downloadQualityUrls }
+                val commonKeys = episodeMaps.firstOrNull()?.keys.orEmpty().filter { key ->
+                    episodeMaps.all { map -> map.keys.any { normalizeDownloadQuality(it) == normalizeDownloadQuality(key) } }
+                }
+                commonKeys.mapNotNull { key ->
+                    val match = episodeMaps.firstNotNullOfOrNull { map ->
+                        map.entries.firstOrNull { normalizeDownloadQuality(it.key) == normalizeDownloadQuality(key) }
+                    }
+                    match?.let { it.key to it.value }
+                }
             } else qualityMovie.downloadQualityUrls.entries.toList()
             val validQualityLinks = qualityEntries.mapNotNull { entry ->
                 val quality = normalizeDownloadQuality(entry.key) ?: return@mapNotNull null
