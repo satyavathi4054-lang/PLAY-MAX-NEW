@@ -86,10 +86,9 @@ jobs:
           mkdir -p ../extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/libs
           gomobile bind -target=android -androidapi=26 -o ../extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/libs/mkvbridge.aar ./mkvbridge
           cd ../extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app
-          printf "\\nrepositories { flatDir { dirs 'libs' } }\\n" >> build.gradle
-          printf "\\ndependencies { implementation(name: 'mkvbridge', ext: 'aar') }\\n" >> build.gradle
+          printf "\\ndependencies { implementation files('libs/mkvbridge.aar') }\\n" >> build.gradle
           test -s libs/mkvbridge.aar
-          grep -q "implementation(name: 'mkvbridge', ext: 'aar')" build.gradle
+          grep -q "implementation files('libs/mkvbridge.aar')" build.gradle
 
       - name: Use latest repository MainActivity in Android project
         run: |
