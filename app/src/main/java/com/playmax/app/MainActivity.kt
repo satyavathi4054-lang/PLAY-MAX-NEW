@@ -734,10 +734,7 @@ fun App() {
                 onBack = { detailId = null },
                 onPlay = { trailer, episode -> playReq = PlayReq(did, trailer, episode) },
                 onList = { toggleList(did) },
-                onDownload = {
-                    val movie = movieById(did)
-                    if (movie.series) toggleDownload(did) else downloadQualityMovieId = did
-                },
+                onDownload = { downloadQualityMovieId = did },
                 onOpen = { detailId = it },
                 onShare = {
                     val share = Intent(Intent.ACTION_SEND).apply {
@@ -783,7 +780,10 @@ fun App() {
         val qualityMovieId = downloadQualityMovieId
         if (qualityMovieId != null) {
             val qualityMovie = movieById(qualityMovieId)
-            val validQualityLinks = qualityMovie.downloadQualityUrls.entries.mapNotNull { entry ->
+            val qualityEntries = if (qualityMovie.series) {
+                qualityMovie.episodes.flatMap { it.downloadQualityUrls.entries }
+            } else qualityMovie.downloadQualityUrls.entries.toList()
+            val validQualityLinks = qualityEntries.mapNotNull { entry ->
                 val quality = normalizeDownloadQuality(entry.key) ?: return@mapNotNull null
                 if (isValidDownloadHttpUrl(entry.value)) quality to entry.value.trim() else null
             }.distinctBy { it.first }.sortedByDescending { qualityRank(it) }
