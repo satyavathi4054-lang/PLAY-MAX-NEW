@@ -8,11 +8,11 @@ func TestPlayMaxTrackNameUsesSingleBrandAndLanguage(t *testing.T) {
 	tests := []struct {
 		name, input, language, channels, want string
 	}{
-		{"Telugu 5.1 remains distinct", "Uploader Telugu", "Telugu", "5.1(side)", "PLAY MAX - Telugu - 5.1"},
-		{"Telugu stereo remains distinct", "Uploader Telugu", "Telugu", "stereo", "PLAY MAX - Telugu - 2.0"},
-		{"mono is identified", "Uploader Tamil", "Tamil", "mono", "PLAY MAX - Tamil - 1.0"},
-		{"unknown layout keeps language", "Uploader Hindi", "Hindi", "", "PLAY MAX - Hindi"},
-		{"no source title", "", "Telugu", "stereo", "PLAY MAX - Telugu - 2.0"},
+		{"Telugu 5.1 keeps language out of title", "Uploader Telugu", "Telugu", "5.1(side)", "PLAY MAX - 5.1"},
+		{"Telugu stereo keeps language out of title", "Uploader Telugu", "Telugu", "stereo", "PLAY MAX - 2.0"},
+		{"mono is identified", "Uploader Tamil", "Tamil", "mono", "PLAY MAX - 1.0"},
+		{"unknown layout keeps brand", "Uploader Hindi", "Hindi", "", "PLAY MAX"},
+		{"no source title", "", "Telugu", "stereo", "PLAY MAX - 2.0"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
