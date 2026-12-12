@@ -383,6 +383,14 @@ class Store(ctx: Context) {
         sp.edit().putLong("download_request_$movieId", requestId).apply()
     }
 
+    fun episodeDownloadRequestIds(movieId: Int): List<Long> =
+        (sp.getString("episode_download_requests_$movieId", "") ?: "")
+            .split(",").mapNotNull { it.toLongOrNull() }
+
+    fun saveEpisodeDownloadRequestIds(movieId: Int, requestIds: List<Long>) {
+        sp.edit().putString("episode_download_requests_$movieId", requestIds.joinToString(",")).apply()
+    }
+
     fun pos(id: Int): Long = pos(id.toString())
     fun dur(id: Int): Long = dur(id.toString())
     fun pos(key: String): Long = sp.getLong("pos$key", 0L)
@@ -579,72 +587,84 @@ fun App() {
         val movie = movieById(id)
         fun isHttpUrl(value: String): Boolean = runCatching {
             val parsed = URL(value.trim())
-            (parsed.protocol.equals("http", true) || parsed.protocol.equals("https", true)) &&
-                parsed.host.isNotBlank()
+            (parsed.protocol.equals("http", true) || parsed.protocol.equals("https", true)) && parsed.host.isNotBlank()
         }.getOrDefault(false)
 
-        val selectedDownload = movie.downloadQualityUrls.entries.firstOrNull { isHttpUrl(it.value) }
-        val sourceUrl = selectedDownload?.value ?: movie.url.takeIf(::isHttpUrl)
-        if (sourceUrl == null) {
-            toast("A valid HTTP/HTTPS download link is not available")
+        if (movie.series) {
+            val episodes = movie.episodes.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
+            if (episodes.isEmpty()) { toast("No episodes are available for this series"); return }
+            downloadScope.launch {
+                val manager = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                val requestIds = store.episodeDownloadRequestIds(movie.id).toMutableList()
+                var started = 0
+                var skipped = 0
+                try {
+                    toast("Preparing all series episodes…")
+                    episodes.forEach { episode ->
+                        val episodeUrl = episode.url.trim()
+                        if (!isHttpUrl(episodeUrl)) { skipped++; return@forEach }
+                        val (downloadUrl, headers) = resolvePlayMaxStream(episodeUrl)
+                        val safeSeries = movie.title.replace(Regex("[^A-Za-z0-9 ._-]"), "_").trim().ifBlank { "Series" }
+                        val episodeCode = "S%02dE%02d".format(Locale.US, episode.season.coerceAtLeast(1), episode.number.coerceAtLeast(1))
+                        val safeEpisodeTitle = episode.title.replace(Regex("[^A-Za-z0-9 ._-]"), " ").replace(Regex("\\s+"), " ").trim()
+                        val fileBase = "$safeSeries - $episodeCode" +
+                            if (safeEpisodeTitle.isNotBlank() && !safeEpisodeTitle.equals(episodeCode, true)) " - $safeEpisodeTitle" else ""
+                        val filename = "$fileBase - PLAY MAX.mkv"
+                        val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl))
+                            .setTitle("$safeSeries $episodeCode")
+                            .setDescription("PLAY MAX • ${episode.season} season • Episode ${episode.number}")
+                            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                            .setAllowedOverMetered(true).setAllowedOverRoaming(false).setMimeType("video/*")
+                            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_MOVIES, "PLAY MAX/$safeSeries/$filename")
+                        headers.forEach { (name, value) -> request.addRequestHeader(name, value) }
+                        requestIds.add(manager.enqueue(request))
+                        started++
+                        store.saveEpisodeDownloadRequestIds(movie.id, requestIds)
+                    }
+                    if (requestIds.isNotEmpty() && movie.id !in downloads) { downloads.add(movie.id); store.setIds("dl", downloads.toList()) }
+                    when {
+                        started == 0 -> toast("No valid episode download links found")
+                        skipped > 0 -> toast("$started episodes queued • $skipped skipped (invalid links)")
+                        else -> toast("All $started episodes queued for download")
+                    }
+                } catch (error: Exception) {
+                    store.saveEpisodeDownloadRequestIds(movie.id, requestIds)
+                    Log.e("PLAY_MAX_DOWNLOAD", "Series download setup failed for ${movie.title}", error)
+                    toast("Queued $started episodes. Remaining episodes could not be prepared.")
+                }
+            }
             return
         }
 
-        // Resolve host pages (including supported StreamTG pages) to the actual media URL first.
+        val selectedDownload = movie.downloadQualityUrls.entries.firstOrNull { isHttpUrl(it.value) }
+        val sourceUrl = selectedDownload?.value ?: movie.url.takeIf(::isHttpUrl)
+        if (sourceUrl == null) { toast("A valid HTTP/HTTPS download link is not available"); return }
         downloadScope.launch {
             try {
                 toast("Preparing download…")
                 val (downloadUrl, headers) = resolvePlayMaxStream(sourceUrl)
                 val parsed = URL(downloadUrl)
-                // Prefer the real source filename sent by the host (Content-Disposition),
-                // because movie.title often contains only the catalogue title, not the release details.
-                val sourceName = fetchPlayMaxSourceFilename(downloadUrl, headers)
-                    ?: parsed.path.substringAfterLast("/", "").takeIf { it.contains('.') }
+                val sourceName = fetchPlayMaxSourceFilename(downloadUrl, headers) ?: parsed.path.substringAfterLast("/", "").takeIf { it.contains('.') }
                 val rawBaseName = (sourceName ?: movie.title).substringBeforeLast('.', (sourceName ?: movie.title))
-                val cleanedBaseName = rawBaseName
-                    .replace(Regex("(?i)https?://\\S+|www\\.\\S+"), " ")
+                val cleanedBaseName = rawBaseName.replace(Regex("(?i)https?://\\S+|www\\.\\S+"), " ")
                     .replace(Regex("(?i)\\b[a-z0-9-]+\\.(com|net|org|in|io|to)\\b"), " ")
-                    .replace(Regex("(?i)@[A-Za-z0-9_]+"), " ")
-                    .replace(Regex("(?i)\\b\\d+(?:\\.\\d+)?\\s*(GB|GiB|MB|MiB)\\b"), " ")
-                    .replace(Regex("[\\[\\]{}()]")) { it.value }
-                    .replace(Regex("\\s+[-_.]\\s*$"), "")
-                    .replace(Regex("\\s+"), " ")
-                    .trim(' ', '-', '_', '.')
-                    .ifBlank { movie.title.trim().ifBlank { "Movie" } }
-                val safeBaseName = cleanedBaseName
-                    .replace(Regex("[^A-Za-z0-9 ._-]"), "_")
-                    .replace(Regex("\\s+"), " ")
-                    .trim()
+                    .replace(Regex("(?i)@[A-Za-z0-9_]+"), " ").replace(Regex("(?i)\\b\\d+(?:\\.\\d+)?\\s*(GB|GiB|MB|MiB)\\b"), " ")
+                    .replace(Regex("[\\[\\]{}()]")) { it.value }.replace(Regex("\\s+[-_.]\\s*$"), "")
+                    .replace(Regex("\\s+"), " ").trim(' ', '-', '_', '.').ifBlank { movie.title.trim().ifBlank { "Movie" } }
+                val safeBaseName = cleanedBaseName.replace(Regex("[^A-Za-z0-9 ._-]"), "_").replace(Regex("\\s+"), " ").trim()
                 val taggedBaseName = if (safeBaseName.endsWith("- PLAY MAX", true)) safeBaseName else "$safeBaseName - PLAY MAX"
-                // This feature is specifically for MKV downloads; always publish a recognizable .mkv filename.
-                val filename = "$taggedBaseName.mkv"
-                val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl))
-                    .setTitle(movie.title)
-                    .setDescription("PLAY MAX download")
-                    .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setAllowedOverMetered(true)
-                    .setAllowedOverRoaming(false)
-                    .setMimeType("video/*")
-                    .setDestinationInExternalPublicDir(
-                        android.os.Environment.DIRECTORY_MOVIES,
-                        "PLAY MAX/$filename"
-                    )
+                val request = android.app.DownloadManager.Request(android.net.Uri.parse(downloadUrl)).setTitle(movie.title)
+                    .setDescription("PLAY MAX download").setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setAllowedOverMetered(true).setAllowedOverRoaming(false).setMimeType("video/*")
+                    .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_MOVIES, "PLAY MAX/$taggedBaseName.mkv")
                 headers.forEach { (name, value) -> request.addRequestHeader(name, value) }
-                val manager = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                val requestId = manager.enqueue(request)
+                val requestId = (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager).enqueue(request)
                 store.saveDownloadRequestId(id, requestId)
-                if (id !in downloads) {
-                    downloads.add(id)
-                    store.setIds("dl", downloads.toList())
-                }
+                if (id !in downloads) { downloads.add(id); store.setIds("dl", downloads.toList()) }
                 toast("Download started")
-            } catch (error: Exception) {
-                Log.e("PLAY_MAX_DOWNLOAD", "Could not resolve download for ${movie.title}", error)
-                toast(error.localizedMessage ?: "Could not prepare this download link")
-            }
+            } catch (error: Exception) { Log.e("PLAY_MAX_DOWNLOAD", "Could not resolve download for ${movie.title}", error); toast(error.localizedMessage ?: "Could not prepare this download link") }
         }
     }
-
     BackHandler(enabled = playReq == null && detailId != null) { detailId = null }
     BackHandler(enabled = playReq == null && detailId == null && tab != 0) { tab = 0 }
 
