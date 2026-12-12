@@ -2471,7 +2471,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 // Always attach the current ExoPlayer instance to the retained PlayerView.
                 if (v.player !== player) v.player = player
                 v.resizeMode = when (screenSizeMode) {
-                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
