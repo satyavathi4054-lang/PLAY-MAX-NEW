@@ -431,31 +431,44 @@ class MainActivity : ComponentActivity() {
 
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val query = DownloadManager.Query().setFilterById(requestId)
-            val completedFilePath = manager.query(query)?.use { cursor ->
+            val completedUri = manager.query(query)?.use { cursor ->
                 if (!cursor.moveToFirst()) return@use null
                 val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
                 if (statusIndex < 0 || cursor.getInt(statusIndex) != DownloadManager.STATUS_SUCCESSFUL) return@use null
                 val uriIndex = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
                 if (uriIndex < 0) return@use null
                 val localUri = cursor.getString(uriIndex)?.takeIf { it.isNotBlank() } ?: return@use null
-                Uri.parse(localUri).path?.takeIf { it.endsWith(".mkv", ignoreCase = true) }
+                Uri.parse(localUri).takeIf { it.toString().endsWith(".mkv", ignoreCase = true) }
             } ?: return
 
-            // MKV metadata rewriting can take time; never block the broadcast/UI thread.
+            // The DownloadManager URI may be content://, not a filesystem path.
+            // Stage the completed MKV in app cache, rewrite and verify it there,
+            // then copy it back through ContentResolver without touching MP4 files.
             Thread {
+                val stagedFile = java.io.File.createTempFile("playmax-mkv-", ".mkv", cacheDir)
                 try {
-                    val result = Mkvbridge.renameAudioTrackTitles(completedFilePath)
+                    contentResolver.openInputStream(completedUri)?.use { input ->
+                        stagedFile.outputStream().use { output -> input.copyTo(output) }
+                    } ?: throw IOException("Cannot read completed MKV download URI")
+                    val result = Mkvbridge.renameAudioTrackTitles(stagedFile.absolutePath)
                     Log.i("PLAY_MAX_MKV", "Download $requestId: $result")
-                    runOnUiThread {
-                        if (result.startsWith("Updated ")) {
-                            Toast.makeText(this@MainActivity, "PLAY MAX audio track titles updated", Toast.LENGTH_LONG).show()
+                    if (result.startsWith("Updated ")) {
+                        contentResolver.openOutputStream(completedUri, "wt")?.use { output ->
+                            stagedFile.inputStream().use { input -> input.copyTo(output) }
+                        } ?: throw IOException("Cannot write updated MKV metadata back to DownloadManager URI")
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "PLAY MAX MKV audio track titles updated", Toast.LENGTH_LONG).show()
                         }
+                    } else {
+                        Log.w("PLAY_MAX_MKV", "Download $requestId: $result")
                     }
                 } catch (error: Throwable) {
-                    Log.e("PLAY_MAX_MKV", "Could not update MKV audio track titles for $completedFilePath", error)
+                    Log.e("PLAY_MAX_MKV", "Could not update MKV audio track titles for $completedUri", error)
                     runOnUiThread {
-                        Toast.makeText(this@MainActivity, "Download complete; audio track titles could not be updated", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, "Download complete; MKV audio titles could not be updated", Toast.LENGTH_LONG).show()
                     }
+                } finally {
+                    stagedFile.delete()
                 }
             }.start()
         }
@@ -2777,16 +2790,24 @@ private fun langName(f: Format): String {
 
 private fun audioLabel(f: Format): String {
     val language = langName(f)
-    return when (language) {
-        "Telugu", "Tamil", "Hindi", "Malayalam", "Kannada" -> "Pay Max - $language"
+    val brand = when (language) {
+        "Telugu", "Tamil", "Hindi", "Malayalam", "Kannada" -> "PLAY MAX - $language"
         else -> language
     }
+    val channels = when (f.channelCount) {
+        1 -> "1.0"
+        2 -> "2.0"
+        6 -> "5.1"
+        8 -> "7.1"
+        else -> ""
+    }
+    return if (channels.isNotBlank() && brand != "Unknown") "$brand - $channels" else brand
 }
 
 private fun subtitleLabel(f: Format): String {
     val language = langName(f)
     return when (language) {
-        "Telugu", "Tamil", "Hindi", "Malayalam", "Kannada" -> "Pay Max - $language"
+        "Telugu", "Tamil", "Hindi", "Malayalam", "Kannada" -> "PLAY MAX - $language"
         else -> language
     }
 }
