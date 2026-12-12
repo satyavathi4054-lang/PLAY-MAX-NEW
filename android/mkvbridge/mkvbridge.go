@@ -117,7 +117,7 @@ func playMaxTrackName(_ string, languageLabel string, channelLayout string) stri
 	// displayed track title. Keep the language out of TrackName so it appears
 	// only once in the player UI; channel layout still distinguishes tracks.
 	_ = languageLabel
-	label := "play max"
+	label := "PlayMax"
 	switch strings.ToLower(strings.TrimSpace(channelLayout)) {
 	case "mono":
 		return label + " - 1.0"
