@@ -527,10 +527,15 @@ class MainActivity : ComponentActivity() {
                                         if (pending == 0) {
                                             catalogueLoading = false
                                             if (episodeLoadFailed) {
-                                                catalogueError = "Some episodes could not load. Retrying…"
-                                                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                                                    loadCatalogue(attempt + 1)
-                                                }, 3000L)
+                                                if (attempt < 5) {
+                                                    catalogueError = "Some episodes could not load. Retrying…"
+                                                    val retryDelay = (2000L * (attempt + 1).coerceAtMost(5)).coerceAtMost(10000L)
+                                                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                                        loadCatalogue(attempt + 1)
+                                                    }, retryDelay)
+                                                } else {
+                                                    catalogueError = "Some episodes could not load. Please reopen the app to retry."
+                                                }
                                             }
                                         }
                                     }
