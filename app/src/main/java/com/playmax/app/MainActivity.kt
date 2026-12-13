@@ -2396,6 +2396,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     var panel by remember { mutableStateOf(false) }
     var touch by remember { mutableIntStateOf(0) }
     var speedIdx by remember { mutableIntStateOf(0) }
+    var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_ZOOM) }
     var textOff by remember { mutableStateOf(false) }
     var seeking by remember { mutableStateOf(false) }
     var seekValue by remember { mutableStateOf(0f) }
@@ -2516,7 +2517,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             factory = { c -> PlayerView(c).apply { useController = false; this.player = player } },
             update = { v ->
                 if (v.player !== player) v.player = player
-                v.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                v.resizeMode = resizeMode
                 v.subtitleView?.apply {
                     setApplyEmbeddedStyles(false)
                     setStyle(CaptionStyleCompat(
@@ -2642,6 +2643,16 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     }
                 }
 
+                if (pos in 2_000L..45_000L && dur > 46_000L) {
+                    FilledButton("Skip Intro", Icons.Filled.SkipNext, Color.White, Color.Black,
+                        Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 22.dp)) {
+                        player.seekTo(46_000L)
+                        pos = 46_000L
+                        showCtl = true
+                        touch++
+                    }
+                }
+
                 Row(
                     Modifier.align(Alignment.Center),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2718,6 +2729,10 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             showCtl = false
                         }
                         PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true; railSide = "" }
+                        PlayerAction(Icons.Filled.Fullscreen, if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) "Fit" else "Zoom") {
+                            resizeMode = if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                            touch++
+                        }
                         PlayerAction(Icons.Filled.SkipNext, "Next") { if (!trailer) onNext() }
                     }
                 }
