@@ -58,3 +58,146 @@ for filename in ("NetflixPlayerScreen.kt", "AudioSubtitlesDialog.kt"):
 print("Clean integration prepared from exact Build #260 MainActivity.")
 print("Preserved Root splash, Firebase catalogue loading, Telugu auto-audio, stream prepare, progress save/restore, lifecycle and release.")
 print("Replaced only the old PlayerScreen UI and added the episode-selection callback.")
+
+player_path = TARGET_ROOT / "NetflixPlayerScreen.kt"
+player = player_path.read_text()
+
+old_sig = """    onBackClick: () -> Unit,
+    onNextEpisodeClick: () -> Unit = {},
+    onEpisodesClick: () -> Unit = {}
+)"""
+new_sig = """    onBackClick: () -> Unit,
+    onNextEpisodeClick: () -> Unit = {},
+    onEpisodesClick: () -> Unit = {},
+    showEpisodesButton: Boolean = true,
+    showNextEpisodeButton: Boolean = true,
+    showLoadingPoster: Boolean = false,
+    loadingPosterUrl: String = "",
+    loadingPosterAccent: Color = Color.Black
+)"""
+assert player.count(old_sig) == 1
+player = player.replace(old_sig, new_sig, 1)
+
+old_playing = "    var isPlaying by remember { mutableStateOf(true) }"
+new_playing = old_playing + "\n    var videoAspectRatio by remember { mutableFloatStateOf(16f / 9f) }"
+assert player.count(old_playing) == 1
+player = player.replace(old_playing, new_playing, 1)
+
+listener_old = """            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }"""
+listener_new = """            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                if (videoSize.height > 0) {
+                    val aspect = videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio / videoSize.height
+                    if (aspect.isFinite() && aspect > 0f) videoAspectRatio = aspect
+                }
+            }"""
+assert player.count(listener_old) == 1
+player = player.replace(listener_old, listener_new, 1)
+
+root_old = """    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)"""
+root_new = """    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)"""
+assert player.count(root_old) == 1
+player = player.replace(root_old, root_new, 1)
+
+surface_anchor = """    ) {
+        // 1. ExoPlayer Surface"""
+surface_new = """    ) {
+        val screenAspect = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else videoAspectRatio
+        val fittedVideoWidth = if (screenAspect > videoAspectRatio) maxHeight * videoAspectRatio else maxWidth
+        val fittedVideoHeight = if (screenAspect > videoAspectRatio) maxHeight else maxWidth / videoAspectRatio
+        val videoLeftInset = (maxWidth - fittedVideoWidth) / 2
+        val videoTopInset = (maxHeight - fittedVideoHeight) / 2
+
+        // 1. ExoPlayer Surface"""
+assert player.count(surface_anchor) == 1
+player = player.replace(surface_anchor, surface_new, 1)
+
+lock_anchor = "        // 2. Screen Locked Mode"
+poster_and_watermark = """        if (showLoadingPoster && loadingPosterUrl.isNotBlank()) {
+            DemoAsyncImage(
+                model = loadingPosterUrl,
+                contentDescription = "PLAY MAX loading poster",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().background(Color.Black),
+                accent = loadingPosterAccent
+            )
+        }
+        Box(
+            Modifier.offset(
+                x = videoLeftInset + fittedVideoWidth - 92.dp,
+                y = videoTopInset + 12.dp
+            ).width(82.dp).height(18.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Text(
+                "PLAY MAX",
+                color = Color.White.copy(alpha = 0.58f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp
+            )
+        }
+
+        // 2. Screen Locked Mode"""
+assert player.count(lock_anchor) == 1
+player = player.replace(lock_anchor, poster_and_watermark, 1)
+
+episodes_old = """                        BottomMenuButton(
+                            icon = Icons.Outlined.VideoLibrary,
+                            label = "Episodes",
+                            onClick = onEpisodesClick
+                        )"""
+episodes_new = """                        if (showEpisodesButton) {
+                            BottomMenuButton(
+                                icon = Icons.Outlined.VideoLibrary,
+                                label = "Episodes",
+                                onClick = onEpisodesClick
+                            )
+                        }"""
+assert player.count(episodes_old) == 1
+player = player.replace(episodes_old, episodes_new, 1)
+
+next_old = """                        BottomMenuButton(
+                            icon = Icons.Default.SkipNext,
+                            label = "Next Episode",
+                            onClick = onNextEpisodeClick
+                        )"""
+next_new = """                        if (showNextEpisodeButton) {
+                            BottomMenuButton(
+                                icon = Icons.Default.SkipNext,
+                                label = "Next Episode",
+                                onClick = onNextEpisodeClick
+                            )
+                        }"""
+assert player.count(next_old) == 1
+player = player.replace(next_old, next_new, 1)
+player_path.write_text(player)
+
+main_path = TARGET_ROOT / "MainActivity.kt"
+main = main_path.read_text()
+old_call = """            onNextEpisodeClick = onNext,
+            onEpisodesClick = { showEpisodesPanel = true }
+        )"""
+new_call = """            onNextEpisodeClick = onNext,
+            onEpisodesClick = { showEpisodesPanel = true },
+            showEpisodesButton = m.series && m.episodes.isNotEmpty(),
+            showNextEpisodeButton = m.series && episode != null && !trailer,
+            showLoadingPoster = !firstFrameRendered,
+            loadingPosterUrl = m.playerBannerImage.ifBlank { m.poster.ifBlank { m.detailsBannerImage.ifBlank { m.homeBannerImage } } },
+            loadingPosterAccent = m.color
+        )"""
+assert main.count(old_call) == 1
+main_path.write_text(main.replace(old_call, new_call, 1))
+
+print("Preserved the existing PLAY MAX loading poster and inset PLAY MAX watermark.")
+print("Episodes/Next Episode controls are now shown only for valid series playback.")
