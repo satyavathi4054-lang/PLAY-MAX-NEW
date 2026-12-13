@@ -69,6 +69,9 @@ jobs:
             sed -i -E 's/(org\.jetbrains\.kotlin[^"]*version[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin[[:space:]]*=[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin-gradle-plugin:|kotlin-android:)2\.0\.[0-9]+/\12.2.10/g' "$f"
           done
           grep -RniE 'org.jetbrains.kotlin|kotlin-gradle-plugin|kotlinCompilerExtensionVersion' "$PROJECT" --include='*.gradle' --include='*.gradle.kts' --include='*.toml' || true
+          # Google Cast sender SDK + Default Media Receiver metadata.
+          grep -q 'play-services-cast-framework' "$PROJECT/app/build.gradle" || sed -i "/media3-datasource:1.11.1/a\\    implementation 'com.google.android.gms:play-services-cast-framework:21.5.0'" "$PROJECT/app/build.gradle"
+          grep -q 'OPTIONS_PROVIDER_CLASS_NAME' "$PROJECT/app/src/main/AndroidManifest.xml" || sed -i '/<application/a\\        <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME" android:value="com.playmax.app.PlayMaxCastOptionsProvider" />' "$PROJECT/app/src/main/AndroidManifest.xml"
 
       - name: Use latest repository MainActivity in Android project
         run: |
