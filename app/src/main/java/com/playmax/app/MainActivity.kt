@@ -2803,7 +2803,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             touch++
                         }
                         if (m.series && m.episodes.isNotEmpty()) PlayerAction(Icons.Filled.Tune, "Episodes") { episodesPanel = true; showCtl = true; touch++ }
-                        PlayerAction(Icons.Filled.SkipNext, "Next") { if (!trailer) onNext() }
+                        if (m.series && episode != null && !trailer) PlayerAction(Icons.Filled.SkipNext, "Next") { onNext() }
                     }
                 }
             }
