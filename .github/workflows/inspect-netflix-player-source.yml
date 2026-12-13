@@ -1,0 +1,36 @@
+name: Inspect Netflix Player Source ZIP
+
+on:
+  push:
+    branches:
+      - inspect/netflix-player-source
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Netflix UI integration source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "PLAY_MAX_Netflix_UI_Integration_Source.zip"
+          mkdir -p /tmp/netflix-player-source
+          unzip -q "PLAY_MAX_Netflix_UI_Integration_Source.zip" -d /tmp/netflix-player-source
+          echo "=== Extracted files ==="
+          find /tmp/netflix-player-source -type f -maxdepth 8 -print
+          echo "=== Kotlin source summary ==="
+          find /tmp/netflix-player-source -type f \\( -name '*.kt' -o -name '*.kts' -o -name '*.xml' \\) -print
+
+      - name: Upload extracted source for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: netflix-player-source-inspection
+          path: /tmp/netflix-player-source/
+          if-no-files-found: error
+          retention-days: 2
