@@ -177,6 +177,14 @@ import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.imageLoader
 import coil.request.ImageRequest
+import com.google.android.gms.cast.MediaInfo
+import com.google.android.gms.cast.MediaMetadata
+import com.google.android.gms.cast.framework.CastContext
+import com.google.android.gms.cast.framework.CastSession
+import com.google.android.gms.cast.framework.SessionManagerListener
+import com.google.android.gms.cast.framework.CastOptions
+import com.google.android.gms.cast.framework.OptionsProvider
+import com.google.android.gms.cast.framework.SessionProvider
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
@@ -2351,6 +2359,67 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
 
+    // Google Cast session transfer: retain the single local ExoPlayer instance.
+    DisposableEffect(player, activity, playbackTitle) {
+        val castContext = try { CastContext.getSharedInstance(ctx) } catch (error: Exception) {
+            Log.e("PLAY_MAX_CAST", "Unable to initialize Google Cast", error)
+            null
+        }
+        val sessionManager = castContext?.sessionManager
+        var wasPlayingBeforeCast = false
+        val sessionListener = object : SessionManagerListener<CastSession> {
+            override fun onSessionStarting(session: CastSession) {}
+            override fun onSessionStarted(session: CastSession, sessionId: String) {
+                val remoteClient = session.remoteMediaClient ?: return
+                val mediaUri = player.currentMediaItem?.localConfiguration?.uri ?: return
+                val path = mediaUri.lastPathSegment.orEmpty().lowercase(Locale.ROOT)
+                val contentType = when {
+                    path.endsWith(".m3u8") -> "application/x-mpegURL"
+                    path.endsWith(".mpd") -> "application/dash+xml"
+                    path.endsWith(".webm") -> "video/webm"
+                    path.endsWith(".mkv") -> "video/x-matroska"
+                    else -> "video/mp4"
+                }
+                wasPlayingBeforeCast = player.isPlaying || player.playWhenReady
+                val metadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE).apply {
+                    putString(MediaMetadata.KEY_TITLE, playbackTitle)
+                    putString(MediaMetadata.KEY_SUBTITLE, m.title)
+                    if (m.playerBannerImage.isNotBlank()) {
+                        addImage(com.google.android.gms.common.images.WebImage(Uri.parse(m.playerBannerImage)))
+                    } else if (m.poster.isNotBlank()) {
+                        addImage(com.google.android.gms.common.images.WebImage(Uri.parse(m.poster)))
+                    }
+                }
+                val mediaInfo = MediaInfo.Builder(mediaUri.toString())
+                    .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+                    .setContentType(contentType)
+                    .setMetadata(metadata)
+                    .build()
+                remoteClient.load(mediaInfo, wasPlayingBeforeCast, player.currentPosition)
+                player.pause()
+            }
+            override fun onSessionStartFailed(session: CastSession, error: Int) {
+                Log.e("PLAY_MAX_CAST", "Cast session start failed: $error")
+            }
+            override fun onSessionEnding(session: CastSession) {}
+            override fun onSessionEnded(session: CastSession, error: Int) {
+                val remotePosition = session.remoteMediaClient?.approximateStreamPosition ?: player.currentPosition
+                player.seekTo(remotePosition.coerceAtLeast(0L))
+                if (wasPlayingBeforeCast) player.play()
+            }
+            override fun onSessionResuming(session: CastSession, sessionId: String) {}
+            override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) {}
+            override fun onSessionResumeFailed(session: CastSession, error: Int) {
+                Log.e("PLAY_MAX_CAST", "Cast session resume failed: $error")
+            }
+            override fun onSessionSuspended(session: CastSession, reason: Int) {}
+        }
+        if (sessionManager != null) sessionManager.addSessionManagerListener(sessionListener, CastSession::class.java)
+        onDispose {
+            if (sessionManager != null) sessionManager.removeSessionManagerListener(sessionListener, CastSession::class.java)
+        }
+    }
+
     var isPlaying by remember { mutableStateOf(false) }
     var resolvingStream by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf(true) }
     var retryStream by remember(m.id, episode?.id, trailer, streamUrl) { mutableIntStateOf(0) }
@@ -2600,3 +2669,11 @@ private fun isTeluguAudio(f: Format): Boolean {
     return f.label.orEmpty().contains("Telugu", ignoreCase = true)
 }
 
+
+
+/** Google Cast Default Media Receiver configuration; no user login or custom receiver registration. */
+class PlayMaxCastOptionsProvider : OptionsProvider {
+    override fun getCastOptions(context: Context): CastOptions =
+        CastOptions.Builder().setReceiverApplicationId("CC1AD845").build()
+    override fun getAdditionalSessionProviders(context: Context): List<SessionProvider>? = null
+}
