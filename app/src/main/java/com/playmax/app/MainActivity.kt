@@ -2596,7 +2596,17 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 Modifier.align(if (isBrightness) Alignment.CenterStart else Alignment.CenterEnd)
                     .padding(horizontal = 14.dp).width(54.dp).height(210.dp)
                     .clip(RoundedCornerShape(27.dp)).background(Color(0xD9282828))
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 12.dp)
+                    .pointerInput(isBrightness) {
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                val delta = -dragAmount / size.height.toFloat()
+                                if (isBrightness) setBrightness(brightnessLevel + delta)
+                                else setVolume(volumeLevel + (delta * maxVolume).toInt())
+                            }
+                        )
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -2678,19 +2688,30 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         drawLine(Red, Offset(0f, cy), Offset(size.width * fraction, cy), 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                         drawCircle(Red, 7.dp.toPx(), Offset(size.width * fraction, cy))
                     }
+                    val remainingSeconds = ((dur - pos).coerceAtLeast(0L) / 1000L)
+                    val remainingHours = remainingSeconds / 3600L
+                    val remainingMinutes = (remainingSeconds % 3600L + 59L) / 60L
+                    val remainingText = (if (remainingHours > 0) "${remainingHours}h " else "") + "${remainingMinutes}m left"
                     Row(Modifier.fillMaxWidth().padding(top = 1.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(fmt(pos), color = Color(0xFFDDDDDD), fontSize = 12.sp)
-                        Text("${fmt((dur - pos).coerceAtLeast(0L))} left", color = Color(0xFFDDDDDD), fontSize = 12.sp)
+                        Text(remainingText, color = Color(0xFFDDDDDD), fontSize = 12.sp)
                     }
                     Row(
                         Modifier.fillMaxWidth().padding(top = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        PlayerAction(Icons.Filled.Speed, "${SPEEDS[speedIdx]}x") {
-                            speedIdx = (speedIdx + 1) % SPEEDS.size
-                            player.setPlaybackSpeed(SPEEDS[speedIdx])
-                            touch++
+                        Column(
+                            Modifier.widthIn(min = 64.dp).clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    speedIdx = (speedIdx + 1) % SPEEDS.size
+                                    player.setPlaybackSpeed(SPEEDS[speedIdx])
+                                    touch++
+                                }.padding(horizontal = 4.dp, vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("${SPEEDS[speedIdx]}x", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("Speed", color = Color.White, fontSize = 12.sp)
                         }
                         PlayerAction(if (locked) Icons.Filled.LockOpen else Icons.Filled.Lock, "Lock") {
                             locked = true
@@ -2776,15 +2797,13 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
 @Composable
 fun PlayerAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(12.dp))
-            .background(Color(0x66202020))
-            .border(0.7.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
+        Modifier.widthIn(min = 64.dp).clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
-        Text(label, color = Color.White, fontSize = 12.sp)
+        Text(label, color = Color.White, fontSize = 12.sp, maxLines = 1)
     }
 }
 
