@@ -2704,28 +2704,25 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         .padding(horizontal = 18.dp).padding(top = 22.dp, bottom = 10.dp)
                 ) {
                     val fraction = if (dur > 0) (if (seeking) seekValue else pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
-                    Canvas(
-                        Modifier.fillMaxWidth().height(24.dp)
-                            .pointerInput(dur) {
-                                detectTapGestures { point -> seekToFraction(point.x / size.width.toFloat()); showCtl = true }
-                            }
-                            .pointerInput(dur) {
-                                detectDragGestures(
-                                    onDragStart = { point -> seeking = true; seekValue = (point.x / size.width.toFloat()).coerceIn(0f, 1f) },
-                                    onDrag = { change, _ ->
-                                        change.consume()
-                                        seeking = true
-                                        seekValue = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                    },
-                                    onDragEnd = { seekToFraction(seekValue); seeking = false; touch++ }
-                                )
-                            }
-                    ) {
-                        val cy = size.height / 2f
-                        drawLine(Color.White.copy(alpha = 0.34f), Offset(0f, cy), Offset(size.width, cy), 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                        drawLine(Red, Offset(0f, cy), Offset(size.width * fraction, cy), 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                        drawCircle(Red, 7.dp.toPx(), Offset(size.width * fraction, cy))
-                    }
+                    Slider(
+                        value = fraction,
+                        onValueChange = {
+                            seeking = true
+                            seekValue = it
+                            showCtl = true
+                        },
+                        onValueChangeFinished = {
+                            seekToFraction(seekValue)
+                            seeking = false
+                            touch++
+                        },
+                        colors = SliderDefaults.colors(
+                            thumbColor = Red,
+                            activeTrackColor = Red,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.35f)
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(24.dp)
+                    )
                     val remainingSeconds = ((dur - pos).coerceAtLeast(0L) / 1000L)
                     val remainingHours = remainingSeconds / 3600L
                     val remainingMinutes = (remainingSeconds % 3600L + 59L) / 60L
