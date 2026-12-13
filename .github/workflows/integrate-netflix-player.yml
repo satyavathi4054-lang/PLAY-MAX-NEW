@@ -1,0 +1,123 @@
+name: Integrate Netflix Player from Build 260
+
+on:
+  push:
+    branches:
+      - feature/netflix-player-build260
+    paths:
+      - .github/workflows/integrate-netflix-player.yml
+
+permissions:
+  contents: write
+
+jobs:
+  integrate-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+
+      - name: Fetch Build 260 base and verified integration script
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 40ac9159e15f8ca0683609baea5d36e63c2b9a4f
+          git fetch origin inspect/netflix-player-source
+          mkdir -p scripts
+          git show inspect/netflix-player-source:scripts/prepare_netflix_integration.py > scripts/prepare_netflix_integration.py
+
+      - name: Prepare exact Build 260 integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_netflix_integration.py
+          mkdir -p app/src/main/java/com/playmax/app
+          cp extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt app/src/main/java/com/playmax/app/MainActivity.kt
+          cp extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt
+          cp extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt
+          grep -q 'delay(1700)' app/src/main/java/com/playmax/app/MainActivity.kt
+          grep -q 'Prefer Telugu once when this media' app/src/main/java/com/playmax/app/MainActivity.kt
+          grep -q 'NetflixVideoPlayer(' app/src/main/java/com/playmax/app/MainActivity.kt
+          ! grep -q 'fun PlayerAction(' app/src/main/java/com/playmax/app/MainActivity.kt
+          ! grep -q 'fun PanelHeader(' app/src/main/java/com/playmax/app/MainActivity.kt
+          ! grep -q 'fun PanelOption(' app/src/main/java/com/playmax/app/MainActivity.kt
+
+      - name: Update repository APK build workflow for the new Player sources
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path(".github/workflows/build-user-apk.yml")
+          s = p.read_text()
+          branch_line = "    branches: [ main, feature/demo-v6-integration, feature/mkv-audio-track-title ]"
+          branch_new = "    branches: [ main, feature/demo-v6-integration, feature/mkv-audio-track-title, feature/netflix-player-build260 ]"
+          if branch_line in s:
+              s = s.replace(branch_line, branch_new, 1)
+          path_line = "      - 'app/src/main/java/com/playmax/app/MainActivity.kt'"
+          path_new = path_line + "\n      - 'app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt'\n      - 'app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt'"
+          assert path_line in s
+          s = s.replace(path_line, path_new, 1)
+          copy_line = "          cp app/src/main/java/com/playmax/app/MainActivity.kt extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt"
+          copy_new = copy_line + "\n          cp app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt\n          cp app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt"
+          assert copy_line in s
+          s = s.replace(copy_line, copy_new, 1)
+          p.write_text(s)
+          PY
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "ndk;27.2.12479018"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Apply existing Media3 build compatibility adjustments
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT=extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
+          sed -i "s/:1.5.1'/:1.11.1'/g" "$PROJECT/app/build.gradle"
+          grep -q "media3-ffmpeg-decoder" "$PROJECT/app/build.gradle" || sed -i "/media3-datasource:1.11.1/a\\    implementation 'io.put:media3-ffmpeg-decoder:1.11.1+2'" "$PROJECT/app/build.gradle"
+          sed -i 's/compileSdk 35/compileSdk 36/' "$PROJECT/app/build.gradle"
+          find "$PROJECT" -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -print0 | while IFS= read -r -d '' f; do
+            sed -i -E 's/minSdk[[:space:]]+24/minSdk 26/g; s/minSdkVersion[[:space:]]*=[[:space:]]*24/minSdkVersion = 26/g' "$f"
+          done
+          find "$PROJECT" -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'libs.versions.toml' \) -print0 | while IFS= read -r -d '' f; do
+            sed -i -E 's/(org\.jetbrains\.kotlin[^"]*version[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin[[:space:]]*=[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin-gradle-plugin:|kotlin-android:)2\.0\.[0-9]+/\12.2.10/g' "$f"
+          done
+
+      - name: Build final PLAY MAX APK
+        working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Commit integrated player source to the feature branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/java/com/playmax/app/MainActivity.kt
+          git add app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt
+          git add app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt
+          git add .github/workflows/build-user-apk.yml
+          git commit -m "Integrate Netflix Player UI on Build 260 base"
+          git push origin HEAD:feature/netflix-player-build260
+
+      - name: Upload final integration APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PLAY-MAX-Netflix-Player-Build260
+          path: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
