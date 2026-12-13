@@ -2601,8 +2601,8 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             onBackClick = onExit,
             onNextEpisodeClick = onNext,
             onEpisodesClick = { showEpisodesPanel = true },
-            showEpisodesButton = m.series && m.episodes.isNotEmpty(),
-            showNextEpisodeButton = m.series && episode != null && !trailer,
+            showEpisodesButton = true,
+            showNextEpisodeButton = true,
         )
 
         if (showEpisodesPanel) {
