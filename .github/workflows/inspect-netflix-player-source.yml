@@ -15,6 +15,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Fetch exact Build 260 base
+        run: |
+          git fetch --depth=1 origin 40ac9159e15f8ca0683609baea5d36e63c2b9a4f
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -31,7 +35,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract source and compare against selected base
+      - name: Extract source and compare against exact Build 260 base
         shell: bash
         run: |
           set -euo pipefail
@@ -45,20 +49,24 @@ jobs:
           test -f "$SOURCE/NetflixPlayerScreen.kt"
           test -f "$SOURCE/AudioSubtitlesDialog.kt"
           test -f "$PROJECT/settings.gradle"
-          echo "=== Base repository MainActivity versus integration MainActivity ==="
+          git show 40ac9159e15f8ca0683609baea5d36e63c2b9a4f:app/src/main/java/com/playmax/app/MainActivity.kt > /tmp/build260-MainActivity.kt
+          echo "=== Exact Build 260 base versus integration MainActivity ==="
           python3 - <<'PY'
           from pathlib import Path
           import difflib
-          base = Path("app/src/main/java/com/playmax/app/MainActivity.kt").read_text()
+          base = Path("/tmp/build260-MainActivity.kt").read_text()
           new = Path("integration/PLAY_MAX_Netflix_UI_Integration/app/src/main/java/com/playmax/app/MainActivity.kt").read_text()
-          diff = list(difflib.unified_diff(base.splitlines(), new.splitlines(), fromfile="repo-base-MainActivity.kt", tofile="integration-MainActivity.kt", n=2))
-          print(f"Base lines: {len(base.splitlines())}; integration lines: {len(new.splitlines())}; diff lines: {len(diff)}")
-          print("\n".join(diff[:450]))
+          diff = list(difflib.unified_diff(base.splitlines(), new.splitlines(), fromfile="Build260-MainActivity.kt", tofile="Netflix-integration-MainActivity.kt", n=2))
+          hunks = [line for line in diff if line.startswith("@@")]
+          print(f"Build #260 lines: {len(base.splitlines())}; integration lines: {len(new.splitlines())}; changed hunks: {len(hunks)}")
+          print("\n".join(hunks))
           Path("integration-mainactivity.diff").write_text("\n".join(diff))
           PY
           cp "$SOURCE/MainActivity.kt" "$TARGET/MainActivity.kt"
           cp "$SOURCE/NetflixPlayerScreen.kt" "$TARGET/NetflixPlayerScreen.kt"
           cp "$SOURCE/AudioSubtitlesDialog.kt" "$TARGET/AudioSubtitlesDialog.kt"
+          # Integration's new Episodes dialog uses heightIn; add its missing explicit import.
+          grep -q 'import androidx.compose.foundation.layout.heightIn' "$TARGET/MainActivity.kt" || sed -i '/import androidx.compose.foundation.layout.height$/a import androidx.compose.foundation.layout.heightIn' "$TARGET/MainActivity.kt"
           echo "=== Player ownership checks ==="
           if grep -nE 'ExoPlayer\\.Builder|\\.prepare\\(|\\.release\\(' "$TARGET/NetflixPlayerScreen.kt"; then
             echo "Unexpected player lifecycle ownership found in NetflixPlayerScreen"
