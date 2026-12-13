@@ -186,6 +186,69 @@ player = player.replace(next_old, next_new, 1)
 assert player.count("return@Box") == 1
 player = player.replace("return@Box", "return@BoxWithConstraints", 1)
 
+
+# Replace the decorative Cast/More placeholders: remove unsupported Cast and make More open quality options.
+player = player.replace(
+    "import androidx.compose.ui.viewinterop.AndroidView\n",
+    "import androidx.compose.ui.viewinterop.AndroidView\nimport androidx.compose.ui.window.Dialog\n",
+    1
+)
+player = player.replace(
+    "    var showAudioSubtitlesDialog by remember { mutableStateOf(false) }",
+    "    var showAudioSubtitlesDialog by remember { mutableStateOf(false) }\n    var showMoreOptions by remember { mutableStateOf(false) }\n    var selectedQuality by remember { mutableStateOf(\"Auto\") }",
+    1
+)
+cast_button = """                        IconButton(onClick = { /* Cast Action */ }, modifier = Modifier.size(38.dp)) {
+                            Icon(Icons.Outlined.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(22.dp))
+                        }
+"""
+assert player.count(cast_button) == 1
+player = player.replace(cast_button, "", 1)
+more_old = """                        IconButton(onClick = { /* More Options */ }, modifier = Modifier.size(38.dp)) {
+                            Icon(Icons.Default.MoreHoriz, contentDescription = "More", tint = Color.White, modifier = Modifier.size(24.dp))
+                        }"""
+more_new = """                        IconButton(onClick = { showMoreOptions = true }, modifier = Modifier.size(38.dp)) {
+                            Icon(Icons.Default.MoreHoriz, contentDescription = "More options", tint = Color.White, modifier = Modifier.size(24.dp))
+                        }"""
+assert player.count(more_old) == 1
+player = player.replace(more_old, more_new, 1)
+dialog_anchor = "        if (showAudioSubtitlesDialog) {"
+quality_dialog = """        if (showMoreOptions) {
+            val qualityOptions = listOf("Auto" to Int.MAX_VALUE, "1080p" to 1080, "720p" to 720, "480p" to 480)
+            Dialog(onDismissRequest = { showMoreOptions = false }) {
+                Surface(
+                    color = Color(0xF0181818),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.width(300.dp)
+                ) {
+                    Column(Modifier.padding(18.dp)) {
+                        Text("More Options", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(12.dp))
+                        Text("Video Quality", color = NetflixRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        qualityOptions.forEach { (label, height) ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+                                            .setMaxVideoSize(Int.MAX_VALUE, height).build()
+                                        selectedQuality = label
+                                        showMoreOptions = false
+                                    }.padding(horizontal = 10.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(label, color = Color.White, modifier = Modifier.weight(1f))
+                                if (selectedQuality == label) Icon(Icons.Default.Check, contentDescription = "Selected", tint = NetflixRed)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showAudioSubtitlesDialog) {"""
+assert player.count(dialog_anchor) == 1
+player = player.replace(dialog_anchor, quality_dialog, 1)
+
 player_path.write_text(player)
 
 main_path = TARGET_ROOT / "MainActivity.kt"
