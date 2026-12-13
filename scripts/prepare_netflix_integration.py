@@ -181,6 +181,11 @@ next_new = """                        if (showNextEpisodeButton) {
                         }"""
 assert player.count(next_old) == 1
 player = player.replace(next_old, next_new, 1)
+
+# The player root container is BoxWithConstraints now, so keep the lock-mode early return label in sync.
+assert player.count("return@Box") == 1
+player = player.replace("return@Box", "return@BoxWithConstraints", 1)
+
 player_path.write_text(player)
 
 main_path = TARGET_ROOT / "MainActivity.kt"
