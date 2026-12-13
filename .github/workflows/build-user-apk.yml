@@ -8,6 +8,7 @@ on:
     paths:
       - 'PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip'
       - 'app/src/main/java/com/playmax/app/MainActivity.kt'
+      - 'app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt'
       - 'android/**'
       - '.github/workflows/build-user-apk.yml'
 
@@ -71,6 +72,7 @@ jobs:
       - name: Use latest repository MainActivity in Android project
         run: |
           cp app/src/main/java/com/playmax/app/MainActivity.kt extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt
+          cp app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt
 
       - name: Build debug APK
         working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
