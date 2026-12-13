@@ -1,4 +1,4 @@
-name: Inspect Netflix Player Source ZIP
+name: Inspect and Build Netflix Player Integration
 
 on:
   push:
@@ -9,30 +9,91 @@ permissions:
   contents: read
 
 jobs:
-  inspect-source:
+  inspect-and-build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract and inventory Netflix UI integration source
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "ndk;27.2.12479018"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract source and compare against selected base
         shell: bash
         run: |
           set -euo pipefail
-          test -f "PLAY_MAX_Netflix_UI_Integration_Source.zip"
-          echo "=== ZIP ARCHIVE CONTENTS ==="
-          unzip -l "PLAY_MAX_Netflix_UI_Integration_Source.zip"
-          mkdir -p /tmp/netflix-player-source
-          unzip -q "PLAY_MAX_Netflix_UI_Integration_Source.zip" -d /tmp/netflix-player-source
-          echo "=== EXTRACTED FILES ==="
-          find /tmp/netflix-player-source -type f -print
-          echo "=== README CONTENT ==="
-          find /tmp/netflix-player-source -type f -name 'README*' -exec cat {} \;
+          mkdir -p integration extracted
+          unzip -q PLAY_MAX_Netflix_UI_Integration_Source.zip -d integration
+          unzip -q PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip -d extracted
+          PROJECT=extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
+          SOURCE=integration/PLAY_MAX_Netflix_UI_Integration/app/src/main/java/com/playmax/app
+          TARGET=$PROJECT/app/src/main/java/com/playmax/app
+          test -f "$SOURCE/MainActivity.kt"
+          test -f "$SOURCE/NetflixPlayerScreen.kt"
+          test -f "$SOURCE/AudioSubtitlesDialog.kt"
+          test -f "$PROJECT/settings.gradle"
+          echo "=== Base repository MainActivity versus integration MainActivity ==="
+          python3 - <<'PY'
+          from pathlib import Path
+          import difflib
+          base = Path("app/src/main/java/com/playmax/app/MainActivity.kt").read_text()
+          new = Path("integration/PLAY_MAX_Netflix_UI_Integration/app/src/main/java/com/playmax/app/MainActivity.kt").read_text()
+          diff = list(difflib.unified_diff(base.splitlines(), new.splitlines(), fromfile="repo-base-MainActivity.kt", tofile="integration-MainActivity.kt", n=2))
+          print(f"Base lines: {len(base.splitlines())}; integration lines: {len(new.splitlines())}; diff lines: {len(diff)}")
+          print("\n".join(diff[:450]))
+          Path("integration-mainactivity.diff").write_text("\n".join(diff))
+          PY
+          cp "$SOURCE/MainActivity.kt" "$TARGET/MainActivity.kt"
+          cp "$SOURCE/NetflixPlayerScreen.kt" "$TARGET/NetflixPlayerScreen.kt"
+          cp "$SOURCE/AudioSubtitlesDialog.kt" "$TARGET/AudioSubtitlesDialog.kt"
+          echo "=== Player ownership checks ==="
+          if grep -nE 'ExoPlayer\\.Builder|\\.prepare\\(|\\.release\\(' "$TARGET/NetflixPlayerScreen.kt"; then
+            echo "Unexpected player lifecycle ownership found in NetflixPlayerScreen"
+            exit 1
+          else
+            echo "NetflixPlayerScreen does not create, prepare, or release ExoPlayer"
+          fi
+          echo "=== Source inventory ==="
+          wc -l "$TARGET/MainActivity.kt" "$TARGET/NetflixPlayerScreen.kt" "$TARGET/AudioSubtitlesDialog.kt"
 
-      - name: Upload extracted source for review
+      - name: Apply existing Media3 build compatibility adjustments
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT=extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
+          sed -i "s/:1.5.1'/:1.11.1'/g" "$PROJECT/app/build.gradle"
+          grep -q "media3-ffmpeg-decoder" "$PROJECT/app/build.gradle" || sed -i "/media3-datasource:1.11.1/a\\    implementation 'io.put:media3-ffmpeg-decoder:1.11.1+2'" "$PROJECT/app/build.gradle"
+          sed -i 's/compileSdk 35/compileSdk 36/' "$PROJECT/app/build.gradle"
+          find "$PROJECT" -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -print0 | while IFS= read -r -d '' f; do
+            sed -i -E 's/minSdk[[:space:]]+24/minSdk 26/g; s/minSdkVersion[[:space:]]*=[[:space:]]*24/minSdkVersion = 26/g' "$f"
+          done
+          find "$PROJECT" -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'libs.versions.toml' \) -print0 | while IFS= read -r -d '' f; do
+            sed -i -E 's/(org\.jetbrains\.kotlin[^"]*version[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin[[:space:]]*=[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin-gradle-plugin:|kotlin-android:)2\.0\.[0-9]+/\12.2.10/g' "$f"
+          done
+
+      - name: Build integrated Netflix Player APK
+        working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Upload integration test outputs
         uses: actions/upload-artifact@v4
         with:
-          name: netflix-player-source-inspection
-          path: /tmp/netflix-player-source/
+          name: netflix-player-integration-test
+          path: |
+            extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/build/outputs/apk/debug/*.apk
+            integration-mainactivity.diff
           if-no-files-found: error
           retention-days: 2
