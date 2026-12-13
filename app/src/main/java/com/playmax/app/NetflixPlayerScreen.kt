@@ -15,6 +15,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,7 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -81,6 +85,7 @@ fun NetflixVideoPlayer(
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var showSkipIntro by remember { mutableStateOf(false) }
     var showAudioSubtitlesDialog by remember { mutableStateOf(false) }
+    var showQualityDialog by remember { mutableStateOf(false) }
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
 
@@ -272,7 +277,7 @@ fun NetflixVideoPlayer(
                         IconButton(onClick = { showAudioSubtitlesDialog = true }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Outlined.Subtitles, contentDescription = "Subtitles", tint = Color.White, modifier = Modifier.size(22.dp))
                         }
-                        IconButton(onClick = { /* More Options - supplied ZIP placeholder */ }, modifier = Modifier.size(38.dp)) {
+                        IconButton(onClick = { showQualityDialog = true }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Default.MoreHoriz, contentDescription = "More", tint = Color.White, modifier = Modifier.size(24.dp))
                         }
                     }
@@ -521,6 +526,91 @@ fun NetflixVideoPlayer(
                             } else {
                                 AspectRatioFrameLayout.RESIZE_MODE_FIT
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showQualityDialog) {
+            Dialog(onDismissRequest = { showQualityDialog = false }) {
+                Surface(
+                    color = Color(0xF0181818),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(18.dp)) {
+                        Text(
+                            text = "Video Quality",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Column(
+                            modifier = Modifier
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    exoPlayer.trackSelectionParameters =
+                                        exoPlayer.trackSelectionParameters.buildUpon()
+                                            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                                            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                                            .build()
+                                    showQualityDialog = false
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Auto (Recommended)", color = Color.White)
+                            }
+
+                            var qualityOptionsFound = false
+                            exoPlayer.currentTracks.groups.forEach { group ->
+                                if (group.type == C.TRACK_TYPE_VIDEO) {
+                                    for (trackIndex in 0 until group.length) {
+                                        val format = group.getTrackFormat(trackIndex)
+                                        if (group.isTrackSupported(trackIndex) && format.height > 0) {
+                                            qualityOptionsFound = true
+                                            val quality = "${format.height}p"
+                                            TextButton(
+                                                onClick = {
+                                                    exoPlayer.trackSelectionParameters =
+                                                        exoPlayer.trackSelectionParameters.buildUpon()
+                                                            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                                                            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                                                            .addOverride(
+                                                                TrackSelectionOverride(
+                                                                    group.mediaTrackGroup,
+                                                                    trackIndex
+                                                                )
+                                                            )
+                                                            .build()
+                                                    showQualityDialog = false
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(quality, color = Color.White)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (!qualityOptionsFound) {
+                                Text(
+                                    "No manual quality options are available for this video.",
+                                    color = Color.LightGray,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(vertical = 10.dp)
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = { showQualityDialog = false },
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Text("Close", color = NetflixRed)
                         }
                     }
                 }
