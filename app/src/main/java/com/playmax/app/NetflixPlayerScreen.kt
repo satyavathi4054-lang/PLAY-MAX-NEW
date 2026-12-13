@@ -255,6 +255,9 @@ fun NetflixVideoPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        IconButton(onClick = { /* Cast Action - supplied ZIP placeholder */ }, modifier = Modifier.size(38.dp)) {
+                            Icon(Icons.Outlined.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(22.dp))
+                        }
                         IconButton(onClick = { isScreenLocked = true }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Outlined.Lock, contentDescription = "Lock", tint = Color.White, modifier = Modifier.size(22.dp))
                         }
