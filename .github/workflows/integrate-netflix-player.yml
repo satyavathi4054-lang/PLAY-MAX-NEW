@@ -1,4 +1,5 @@
 name: Integrate Netflix Player from Build 260
+# Controlled source integration; only runs when this workflow is edited.
 
 on:
   push:
