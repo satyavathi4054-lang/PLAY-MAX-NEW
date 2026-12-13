@@ -2354,12 +2354,10 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     var isPlaying by remember { mutableStateOf(false) }
     var resolvingStream by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf(true) }
     var retryStream by remember(m.id, episode?.id, trailer, streamUrl) { mutableIntStateOf(0) }
-    var firstFrameRendered by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf(false) }
     var playerError by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf<String?>(null) }
     LaunchedEffect(streamUrl, retryStream) {
         resolvingStream = true
         playerError = null
-        firstFrameRendered = false
         try {
             if (streamUrl.isBlank()) {
                 throw IllegalStateException(if (trailer) "Trailer direct video URL is not set for this title" else "Video URL is empty")
@@ -2431,7 +2429,6 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onTracksChanged(t: Tracks) { tracks = t }
-            override fun onRenderedFirstFrame() { firstFrameRendered = true }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 val details = generateSequence(error as Throwable?) { it.cause }
                     .take(6)
@@ -2455,7 +2452,6 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 playerError = listOf(error.errorCodeName, readableError)
                     .filter { it.isNotBlank() }.joinToString(": ")
                 Log.e("PLAY_MAX_PLAYER", "Playback failed for movieId=${m.id}, title=$playbackTitle, code=${error.errorCodeName}, uri=${streamUrl.substringBefore('?')}", error)
-                firstFrameRendered = false
                 showCtl = true
             }
             override fun onPlaybackStateChanged(state: Int) {
@@ -2538,9 +2534,6 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             onEpisodesClick = { showEpisodesPanel = true },
             showEpisodesButton = m.series && m.episodes.isNotEmpty(),
             showNextEpisodeButton = m.series && episode != null && !trailer,
-            showLoadingPoster = !firstFrameRendered,
-            loadingPosterUrl = m.playerBannerImage.ifBlank { m.poster.ifBlank { m.detailsBannerImage.ifBlank { m.homeBannerImage } } },
-            loadingPosterAccent = m.color
         )
 
         if (showEpisodesPanel) {
@@ -2586,7 +2579,6 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     maxLines = 3, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
                 FilledButton("Retry", Icons.Filled.PlayArrow, Color.White, Color.Black, Modifier.fillMaxWidth()) {
                     playerError = null
-                    firstFrameRendered = false
                     retryStream++
                 }
             }
