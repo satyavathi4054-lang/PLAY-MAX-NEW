@@ -15,17 +15,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Netflix UI integration source
+      - name: Extract and inventory Netflix UI integration source
         shell: bash
         run: |
           set -euo pipefail
           test -f "PLAY_MAX_Netflix_UI_Integration_Source.zip"
+          echo "=== ZIP ARCHIVE CONTENTS ==="
+          unzip -l "PLAY_MAX_Netflix_UI_Integration_Source.zip"
           mkdir -p /tmp/netflix-player-source
           unzip -q "PLAY_MAX_Netflix_UI_Integration_Source.zip" -d /tmp/netflix-player-source
-          echo "=== Extracted files ==="
-          find /tmp/netflix-player-source -type f -maxdepth 8 -print
-          echo "=== Kotlin source summary ==="
-          find /tmp/netflix-player-source -type f \\( -name '*.kt' -o -name '*.kts' -o -name '*.xml' \\) -print
+          echo "=== EXTRACTED FILES ==="
+          find /tmp/netflix-player-source -type f -print
+          echo "=== README CONTENT ==="
+          find /tmp/netflix-player-source -type f -name 'README*' -exec cat {} \;
 
       - name: Upload extracted source for review
         uses: actions/upload-artifact@v4
