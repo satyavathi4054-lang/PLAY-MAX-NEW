@@ -40,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -65,9 +64,6 @@ fun NetflixVideoPlayer(
     onEpisodesClick: () -> Unit = {},
     showEpisodesButton: Boolean = true,
     showNextEpisodeButton: Boolean = true,
-    showLoadingPoster: Boolean = false,
-    loadingPosterUrl: String = "",
-    loadingPosterAccent: Color = Color.Black
 ) {
     // The ExoPlayer is owned by PLAY MAX PlayerScreen. This UI must never prepare or release it.
     val context = LocalContext.current
@@ -83,8 +79,6 @@ fun NetflixVideoPlayer(
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var showSkipIntro by remember { mutableStateOf(false) }
     var showAudioSubtitlesDialog by remember { mutableStateOf(false) }
-    var showMoreOptions by remember { mutableStateOf(false) }
-    var selectedQuality by remember { mutableStateOf("Auto") }
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
 
@@ -171,31 +165,6 @@ fun NetflixVideoPlayer(
             },
             modifier = Modifier.fillMaxSize()
         )
-
-        if (showLoadingPoster && loadingPosterUrl.isNotBlank()) {
-            DemoAsyncImage(
-                model = loadingPosterUrl,
-                contentDescription = "PLAY MAX loading poster",
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().background(Color.Black),
-                accent = loadingPosterAccent
-            )
-        }
-        Box(
-            Modifier.offset(
-                x = videoLeftInset + fittedVideoWidth - 92.dp,
-                y = videoTopInset + 12.dp
-            ).width(82.dp).height(18.dp),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            Text(
-                "PLAY MAX",
-                color = Color.White.copy(alpha = 0.58f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.4.sp
-            )
-        }
 
         // 2. Screen Locked Mode
         if (isScreenLocked) {
@@ -292,8 +261,8 @@ fun NetflixVideoPlayer(
                         IconButton(onClick = { showAudioSubtitlesDialog = true }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Outlined.Subtitles, contentDescription = "Subtitles", tint = Color.White, modifier = Modifier.size(22.dp))
                         }
-                        IconButton(onClick = { showMoreOptions = true }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Default.MoreHoriz, contentDescription = "More options", tint = Color.White, modifier = Modifier.size(24.dp))
+                        IconButton(onClick = { /* More Options - supplied ZIP placeholder */ }, modifier = Modifier.size(38.dp)) {
+                            Icon(Icons.Default.MoreHoriz, contentDescription = "More", tint = Color.White, modifier = Modifier.size(24.dp))
                         }
                     }
                 }
@@ -540,38 +509,6 @@ fun NetflixVideoPlayer(
                                 AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                             } else {
                                 AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (showMoreOptions) {
-            val qualityOptions = listOf("Auto" to Int.MAX_VALUE, "1080p" to 1080, "720p" to 720, "480p" to 480)
-            Dialog(onDismissRequest = { showMoreOptions = false }) {
-                Surface(
-                    color = Color(0xF0181818),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.width(300.dp)
-                ) {
-                    Column(Modifier.padding(18.dp)) {
-                        Text("More Options", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(12.dp))
-                        Text("Video Quality", color = NetflixRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        qualityOptions.forEach { (label, height) ->
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
-                                            .setMaxVideoSize(Int.MAX_VALUE, height).build()
-                                        selectedQuality = label
-                                        showMoreOptions = false
-                                    }.padding(horizontal = 10.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(label, color = Color.White, modifier = Modifier.weight(1f))
-                                if (selectedQuality == label) Icon(Icons.Default.Check, contentDescription = "Selected", tint = NetflixRed)
                             }
                         }
                     }
