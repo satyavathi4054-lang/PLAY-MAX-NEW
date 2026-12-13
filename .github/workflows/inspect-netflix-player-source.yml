@@ -1,4 +1,4 @@
-name: Inspect and Build Netflix Player Integration
+name: Clean Build 260 Netflix Player Integration Test
 
 on:
   push:
@@ -9,15 +9,14 @@ permissions:
   contents: read
 
 jobs:
-  inspect-and-build:
+  clean-integration-build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Fetch exact Build 260 base
-        run: |
-          git fetch --depth=1 origin 40ac9159e15f8ca0683609baea5d36e63c2b9a4f
+        run: git fetch --depth=1 origin 40ac9159e15f8ca0683609baea5d36e63c2b9a4f
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -35,7 +34,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract source and compare against exact Build 260 base
+      - name: Build clean integration from exact Build 260 MainActivity
         shell: bash
         run: |
           set -euo pipefail
@@ -45,36 +44,202 @@ jobs:
           PROJECT=extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
           SOURCE=integration/PLAY_MAX_Netflix_UI_Integration/app/src/main/java/com/playmax/app
           TARGET=$PROJECT/app/src/main/java/com/playmax/app
-          test -f "$SOURCE/MainActivity.kt"
-          test -f "$SOURCE/NetflixPlayerScreen.kt"
-          test -f "$SOURCE/AudioSubtitlesDialog.kt"
-          test -f "$PROJECT/settings.gradle"
-          git show 40ac9159e15f8ca0683609baea5d36e63c2b9a4f:app/src/main/java/com/playmax/app/MainActivity.kt > /tmp/build260-MainActivity.kt
-          echo "=== Exact Build 260 base versus integration MainActivity ==="
+          git show 40ac9159e15f8ca0683609baea5d36e63c2b9a4f:app/src/main/java/com/playmax/app/MainActivity.kt > /tmp/MainActivity-build260.kt
+
           python3 - <<'PY'
           from pathlib import Path
-          import difflib
-          base = Path("/tmp/build260-MainActivity.kt").read_text()
-          new = Path("integration/PLAY_MAX_Netflix_UI_Integration/app/src/main/java/com/playmax/app/MainActivity.kt").read_text()
-          diff = list(difflib.unified_diff(base.splitlines(), new.splitlines(), fromfile="Build260-MainActivity.kt", tofile="Netflix-integration-MainActivity.kt", n=2))
-          hunks = [line for line in diff if line.startswith("@@")]
-          print(f"Build #260 lines: {len(base.splitlines())}; integration lines: {len(new.splitlines())}; changed hunks: {len(hunks)}")
-          print("\n".join(hunks))
-          Path("integration-mainactivity.diff").write_text("\n".join(diff))
+          base_path = Path("/tmp/MainActivity-build260.kt")
+          integration_path = Path("integration/PLAY_MAX_Netflix_UI_Integration/app/src/main/java/com/playmax/app/MainActivity.kt")
+          base = base_path.read_text()
+          integration = integration_path.read_text()
+
+          signature = "fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, onNext: () -> Unit, onExit: () -> Unit) {"
+          signature_new = "fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, onNext: () -> Unit, onSelectEpisode: (Episode) -> Unit, onExit: () -> Unit) {"
+          assert base.count(signature) == 1, "Build 260 PlayerScreen signature not found uniquely"
+          base = base.replace(signature, signature_new, 1)
+
+          old_call = "                onExit = { playReq = null }\n            )"
+          new_call = """                onSelectEpisode = { selectedEpisode ->
+                    playReq = PlayReq(req.id, false, selectedEpisode)
+                },
+                onExit = { playReq = null }
+            )"""
+          assert base.count(old_call) == 1, "Build 260 PlayerScreen call site not found uniquely"
+          base = base.replace(old_call, new_call, 1)
+
+          import_line = "import androidx.compose.foundation.layout.height\n"
+          assert import_line in base, "Expected layout height import missing"
+          base = base.replace(import_line, import_line + "import androidx.compose.foundation.layout.heightIn\n", 1)
+
+          block_start = integration.index("    var showEpisodesPanel by remember { mutableStateOf(false) }")
+          block_end = integration.index("\n}\n\n@Composable\nfun PlayerAction", block_start)
+          replacement_block = integration[block_start:block_end]
+          old_box_start = base.index("    Box(\n        Modifier.fillMaxSize().background(Color.Black).pointerInput(locked, panel, screenSizePanel) {", base.index("fun PlayerScreen"))
+          old_box_end = base.index("\n}\n\n@Composable\nfun PlayerAction", old_box_start)
+          base = base[:old_box_start] + replacement_block + base[old_box_end:]
+          base_path.write_text(base)
+          print("Patched only the PlayerScreen integration and episode callback onto exact Build #260 MainActivity.")
+          print("Build #260 Root splash logic and Telugu auto-audio selection remain untouched.")
           PY
-          cp "$SOURCE/MainActivity.kt" "$TARGET/MainActivity.kt"
+
+          cp /tmp/MainActivity-build260.kt "$TARGET/MainActivity.kt"
           cp "$SOURCE/NetflixPlayerScreen.kt" "$TARGET/NetflixPlayerScreen.kt"
           cp "$SOURCE/AudioSubtitlesDialog.kt" "$TARGET/AudioSubtitlesDialog.kt"
-          # Integration's new Episodes dialog uses heightIn; add its missing explicit import.
-          grep -q 'import androidx.compose.foundation.layout.heightIn' "$TARGET/MainActivity.kt" || sed -i '/import androidx.compose.foundation.layout.height$/a import androidx.compose.foundation.layout.heightIn' "$TARGET/MainActivity.kt"
-          echo "=== Player ownership checks ==="
-          if grep -nE 'ExoPlayer\\.Builder|\\.prepare\\(|\\.release\\(' "$TARGET/NetflixPlayerScreen.kt"; then
-            echo "Unexpected player lifecycle ownership found in NetflixPlayerScreen"
+
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt")
+          s = p.read_text()
+          old_sig = """    onBackClick: () -> Unit,
+    onNextEpisodeClick: () -> Unit = {},
+    onEpisodesClick: () -> Unit = {}
+)"""
+          new_sig = """    onBackClick: () -> Unit,
+    onNextEpisodeClick: () -> Unit = {},
+    onEpisodesClick: () -> Unit = {},
+    showEpisodesButton: Boolean = true,
+    showNextEpisodeButton: Boolean = true,
+    showLoadingPoster: Boolean = false,
+    loadingPosterUrl: String = "",
+    loadingPosterAccent: Color = Color.Black
+)"""
+          assert s.count(old_sig) == 1, "NetflixVideoPlayer signature mismatch"
+          s = s.replace(old_sig, new_sig, 1)
+
+          s = s.replace(
+              "    var isPlaying by remember { mutableStateOf(true) }",
+              "    var isPlaying by remember { mutableStateOf(true) }\n    var videoAspectRatio by remember { mutableFloatStateOf(16f / 9f) }",
+              1
+          )
+          s = s.replace(
+              """            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }""",
+              """            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                if (videoSize.height > 0) {
+                    val aspect = videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio / videoSize.height
+                    if (aspect.isFinite() && aspect > 0f) videoAspectRatio = aspect
+                }
+            }""",
+              1
+          )
+
+          root_box = """    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)"""
+          assert root_box in s, "Netflix player root Box not found"
+          s = s.replace(root_box, """    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)""", 1)
+          anchor = """    ) {
+        // 1. ExoPlayer Surface"""
+          assert anchor in s, "Netflix player surface anchor not found"
+          s = s.replace(anchor, """    ) {
+        val screenAspect = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else videoAspectRatio
+        val fittedVideoWidth = if (screenAspect > videoAspectRatio) maxHeight * videoAspectRatio else maxWidth
+        val fittedVideoHeight = if (screenAspect > videoAspectRatio) maxHeight else maxWidth / videoAspectRatio
+        val videoLeftInset = (maxWidth - fittedVideoWidth) / 2
+        val videoTopInset = (maxHeight - fittedVideoHeight) / 2
+
+        // 1. ExoPlayer Surface""", 1)
+
+          anchor = """        // 2. Screen Locked Mode"""
+          assert anchor in s, "Player lock section anchor not found"
+          poster = """        if (showLoadingPoster && loadingPosterUrl.isNotBlank()) {
+            DemoAsyncImage(
+                model = loadingPosterUrl,
+                contentDescription = "PLAY MAX loading poster",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().background(Color.Black),
+                accent = loadingPosterAccent
+            )
+        }
+        Box(
+            Modifier.offset(
+                x = videoLeftInset + fittedVideoWidth - 92.dp,
+                y = videoTopInset + 12.dp
+            ).width(82.dp).height(18.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Text(
+                "PLAY MAX",
+                color = Color.White.copy(alpha = 0.58f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp
+            )
+        }
+
+        // 2. Screen Locked Mode"""
+          s = s.replace(anchor, poster, 1)
+
+          episodes = """                        BottomMenuButton(
+                            icon = Icons.Outlined.VideoLibrary,
+                            label = "Episodes",
+                            onClick = onEpisodesClick
+                        )"""
+          assert episodes in s, "Episodes action not found"
+          s = s.replace(episodes, """                        if (showEpisodesButton) {
+                            BottomMenuButton(
+                                icon = Icons.Outlined.VideoLibrary,
+                                label = "Episodes",
+                                onClick = onEpisodesClick
+                            )
+                        }""", 1)
+
+          next_episode = """                        BottomMenuButton(
+                            icon = Icons.Default.SkipNext,
+                            label = "Next Episode",
+                            onClick = onNextEpisodeClick
+                        )"""
+          assert next_episode in s, "Next Episode action not found"
+          s = s.replace(next_episode, """                        if (showNextEpisodeButton) {
+                            BottomMenuButton(
+                                icon = Icons.Default.SkipNext,
+                                label = "Next Episode",
+                                onClick = onNextEpisodeClick
+                            )
+                        }""", 1)
+
+          p.write_text(s)
+          print("Added conditional series controls, loading poster, and PLAY MAX watermark inside the fitted video frame.")
+          PY
+
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt")
+          s = p.read_text()
+          old = """            onNextEpisodeClick = onNext,
+            onEpisodesClick = { showEpisodesPanel = true }
+        )"""
+          new = """            onNextEpisodeClick = onNext,
+            onEpisodesClick = { showEpisodesPanel = true },
+            showEpisodesButton = m.series && m.episodes.isNotEmpty(),
+            showNextEpisodeButton = m.series && episode != null && !trailer,
+            showLoadingPoster = !firstFrameRendered,
+            loadingPosterUrl = m.playerBannerImage.ifBlank { m.poster.ifBlank { m.detailsBannerImage.ifBlank { m.homeBannerImage } } },
+            loadingPosterAccent = m.color
+        )"""
+          assert s.count(old) == 1, "NetflixVideoPlayer call not found uniquely"
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+          PY
+
+          echo "=== Preserve Base 260 invariants ==="
+          grep -q 'delay(1700)' "$TARGET/MainActivity.kt"
+          grep -q 'Prefer Telugu once when this media' "$TARGET/MainActivity.kt"
+          grep -q 'NetflixVideoPlayer(' "$TARGET/MainActivity.kt"
+          echo "Build #260 splash and Telugu auto-audio selection preserved."
+          echo "=== New UI does not own ExoPlayer lifecycle ==="
+          if grep -nE 'ExoPlayer[.]Builder|[.]prepare[(]|[.]release[(]' "$TARGET/NetflixPlayerScreen.kt"; then
+            echo "Unexpected ExoPlayer lifecycle ownership found in NetflixPlayerScreen"
             exit 1
-          else
-            echo "NetflixPlayerScreen does not create, prepare, or release ExoPlayer"
           fi
-          echo "=== Source inventory ==="
           wc -l "$TARGET/MainActivity.kt" "$TARGET/NetflixPlayerScreen.kt" "$TARGET/AudioSubtitlesDialog.kt"
 
       - name: Apply existing Media3 build compatibility adjustments
@@ -92,16 +257,18 @@ jobs:
             sed -i -E 's/(org\.jetbrains\.kotlin[^"]*version[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin[[:space:]]*=[[:space:]]*["'\''"])2\.0\.[0-9]+/\12.2.10/g; s/(kotlin-gradle-plugin:|kotlin-android:)2\.0\.[0-9]+/\12.2.10/g' "$f"
           done
 
-      - name: Build integrated Netflix Player APK
+      - name: Build clean Netflix Player APK
         working-directory: extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Upload integration test outputs
+      - name: Upload clean integration APK and source diff
         uses: actions/upload-artifact@v4
         with:
-          name: netflix-player-integration-test
+          name: netflix-player-build260-clean-integration
           path: |
             extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/build/outputs/apk/debug/*.apk
-            integration-mainactivity.diff
+            extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt
+            extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt
+            extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt
           if-no-files-found: error
           retention-days: 2
