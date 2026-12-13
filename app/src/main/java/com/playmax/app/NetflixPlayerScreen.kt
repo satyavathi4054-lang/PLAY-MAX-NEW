@@ -46,6 +46,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import com.google.android.gms.cast.framework.CastButtonFactory
+import androidx.mediarouter.app.MediaRouteButton
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -255,9 +257,15 @@ fun NetflixVideoPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        IconButton(onClick = { /* Cast Action - supplied ZIP placeholder */ }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Outlined.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(22.dp))
-                        }
+                        AndroidView(
+                            factory = { viewContext ->
+                                MediaRouteButton(viewContext).apply {
+                                    CastButtonFactory.setUpMediaRouteButton(viewContext, this)
+                                    contentDescription = "Cast to device"
+                                }
+                            },
+                            modifier = Modifier.size(38.dp)
+                        )
                         IconButton(onClick = { isScreenLocked = true }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Outlined.Lock, contentDescription = "Lock", tint = Color.White, modifier = Modifier.size(22.dp))
                         }
