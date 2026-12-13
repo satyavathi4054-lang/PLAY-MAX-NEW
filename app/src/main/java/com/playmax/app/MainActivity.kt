@@ -2671,17 +2671,29 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 Row(
                     Modifier.align(Alignment.Center),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(44.dp)
+                    horizontalArrangement = Arrangement.spacedBy(64.dp)
                 ) {
-                    IconButton(onClick = { player.seekBack(); showCtl = true; touch++ }, modifier = Modifier.size(58.dp)) {
+                    IconButton(onClick = { player.seekBack(); showCtl = true; touch++ }, modifier = Modifier.size(56.dp)) {
                         Icon(Icons.Filled.Replay10, contentDescription = "Back 10 seconds", tint = Color.White, modifier = Modifier.size(42.dp))
                     }
-                    IconButton(onClick = { if (player.isPlaying) player.pause() else player.play(); showCtl = true; touch++ },
-                        modifier = Modifier.size(82.dp)) {
-                        Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = "Play or pause", tint = Color.White, modifier = Modifier.size(68.dp))
+                    Box(
+                        Modifier.size(72.dp).clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.45f))
+                            .clickable {
+                                if (player.isPlaying) player.pause() else player.play()
+                                showCtl = true
+                                touch++
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = "Play or pause",
+                            tint = Color.White,
+                            modifier = Modifier.size(48.dp)
+                        )
                     }
-                    IconButton(onClick = { player.seekForward(); showCtl = true; touch++ }, modifier = Modifier.size(58.dp)) {
+                    IconButton(onClick = { player.seekForward(); showCtl = true; touch++ }, modifier = Modifier.size(56.dp)) {
                         Icon(Icons.Filled.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(42.dp))
                     }
                 }
