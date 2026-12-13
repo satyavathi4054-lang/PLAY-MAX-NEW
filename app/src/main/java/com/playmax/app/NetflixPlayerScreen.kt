@@ -85,6 +85,7 @@ fun NetflixVideoPlayer(
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var showSkipIntro by remember { mutableStateOf(false) }
     var showAudioSubtitlesDialog by remember { mutableStateOf(false) }
+    // The More menu selects tracks on this same existing ExoPlayer instance.
     var showQualityDialog by remember { mutableStateOf(false) }
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
