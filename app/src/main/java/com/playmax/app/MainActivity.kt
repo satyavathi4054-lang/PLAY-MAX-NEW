@@ -2738,7 +2738,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             resizeMode = if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                             touch++
                         }
-                        if (m.series && m.episodes.isNotEmpty()) PlayerAction(Icons.Filled.List, "Episodes") { episodesPanel = true; showCtl = true; touch++ }
+                        if (m.series && m.episodes.isNotEmpty()) PlayerAction(Icons.Filled.Tune, "Episodes") { episodesPanel = true; showCtl = true; touch++ }
                         PlayerAction(Icons.Filled.SkipNext, "Next") { if (!trailer) onNext() }
                     }
                 }
