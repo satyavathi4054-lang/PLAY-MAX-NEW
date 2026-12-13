@@ -2623,7 +2623,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         .width(42.dp).height(170.dp)
                         .clip(RoundedCornerShape(22.dp)).background(Color(0xAA202020))
                         .padding(vertical = 10.dp)
-                        .pointerInput(Unit) {
+                        .pointerInput(brightnessLevel) {
                             detectVerticalDragGestures(onVerticalDrag = { change, dragAmount ->
                                 change.consume()
                                 setBrightness(brightnessLevel - dragAmount / size.height.toFloat())
@@ -2647,7 +2647,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                         .width(42.dp).height(170.dp)
                         .clip(RoundedCornerShape(22.dp)).background(Color(0xAA202020))
                         .padding(vertical = 10.dp)
-                        .pointerInput(maxVolume) {
+                        .pointerInput(volumeLevel, maxVolume) {
                             detectVerticalDragGestures(onVerticalDrag = { change, dragAmount ->
                                 change.consume()
                                 val delta = -dragAmount / size.height.toFloat()
