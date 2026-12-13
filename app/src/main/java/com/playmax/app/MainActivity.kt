@@ -2472,7 +2472,18 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     }
 
     BackHandler {
-        if (panel) panel = false else if (locked) locked = false else onExit()
+        if (panel) {
+            panel = false
+        } else if (episodesPanel) {
+            episodesPanel = false
+            showCtl = true
+            touch++
+        } else if (locked) {
+            locked = false
+            showCtl = true
+        } else {
+            onExit()
+        }
     }
 
     val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
@@ -2647,8 +2658,18 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     IconButton(onClick = onExit, modifier = Modifier.size(42.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
-                    Text(playbackTitle, color = Color.White, fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(playbackTitle, color = Color.White, fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp, maxLines = 1)
+                        if (episode != null) {
+                            Text(
+                                "${m.title}  •  S${episode.season}:E${episode.number}",
+                                color = Color(0xFFCCCCCC),
+                                fontSize = 12.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
                     IconButton(onClick = { railSide = "Brightness"; adjustmentTick++ }, modifier = Modifier.size(42.dp)) {
                         Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White)
                     }
