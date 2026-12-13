@@ -2643,11 +2643,12 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     }
                 }
 
-                if (pos in 2_000L..45_000L && dur > 46_000L) {
+                val introEnd = m.introEndMs
+                if (introEnd > 0L && pos in 2_000L until introEnd && dur > introEnd) {
                     FilledButton("Skip Intro", Icons.Filled.SkipNext, Color.White, Color.Black,
                         Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 22.dp)) {
-                        player.seekTo(46_000L)
-                        pos = 46_000L
+                        player.seekTo(introEnd)
+                        pos = introEnd
                         showCtl = true
                         touch++
                     }
