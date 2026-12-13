@@ -52,12 +52,6 @@ jobs:
           sed -i "s/:1.5.1'/:1.11.1'/g" "$PROJECT/app/build.gradle"
           grep -q "media3-ffmpeg-decoder" "$PROJECT/app/build.gradle" || sed -i "/media3-datasource:1.11.1/a\\    implementation 'io.put:media3-ffmpeg-decoder:1.11.1+2'" "$PROJECT/app/build.gradle"
           grep -q "media3-ffmpeg-decoder:1.11.1+2" "$PROJECT/app/build.gradle"
-          # Google Cast sender SDK used by the player Cast button and MainActivity session bridge.
-          grep -q "play-services-cast-framework" "$PROJECT/app/build.gradle" || sed -i "/media3-datasource:1.11.1/a\\    implementation 'com.google.android.gms:play-services-cast-framework:21.5.0'" "$PROJECT/app/build.gradle"
-          grep -q "play-services-cast-framework:21.5.0" "$PROJECT/app/build.gradle"
-          # Register the in-app Cast OptionsProvider (Default Media Receiver).
-          grep -q "OPTIONS_PROVIDER_CLASS_NAME" "$PROJECT/app/src/main/AndroidManifest.xml" || sed -i '/<application/a\\        <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME" android:value="com.playmax.app.PlayMaxCastOptionsProvider" />' "$PROJECT/app/src/main/AndroidManifest.xml"
-          grep -q "com.playmax.app.PlayMaxCastOptionsProvider" "$PROJECT/app/src/main/AndroidManifest.xml"
           # Media3 1.11.1 AAR metadata requires compileSdk 36.
           sed -i 's/compileSdk 35/compileSdk 36/' "$PROJECT/app/build.gradle"
           grep -q 'compileSdk 36' "$PROJECT/app/build.gradle"
