@@ -49,6 +49,7 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.math.roundToInt
 
 val NetflixRed = Color(0xFFE50914)
 
@@ -323,7 +324,7 @@ fun NetflixVideoPlayer(
                         volume = newVol.coerceIn(0f, 1f)
                         audioManager.setStreamVolume(
                             AudioManager.STREAM_MUSIC,
-                            (volume * maxVolume).toInt(),
+                            (volume * maxVolume).roundToInt().coerceIn(0, maxVolume),
                             0
                         )
                     }
@@ -726,6 +727,11 @@ fun NetflixVerticalPillSlider(
     modifier: Modifier = Modifier,
     onValueChange: (Float) -> Unit
 ) {
+    // Keep the latest value/callback during a continuous drag. Capturing the
+    // initial value in pointerInput(Unit) caused the slider to stop updating.
+    val latestValue by rememberUpdatedState(value)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+
     Column(
         modifier = modifier
             .width(38.dp)
@@ -733,10 +739,17 @@ fun NetflixVerticalPillSlider(
             .clip(RoundedCornerShape(20.dp))
             .background(Color.Black.copy(alpha = 0.48f))
             .pointerInput(Unit) {
-                detectVerticalDragGestures { _, dragAmount ->
-                    val delta = -dragAmount / 300f
-                    onValueChange(value + delta)
-                }
+                detectVerticalDragGestures(
+                    onDragStart = { offset ->
+                        val fraction = (1f - offset.y / size.height).coerceIn(0f, 1f)
+                        latestOnValueChange(fraction)
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        val delta = -dragAmount / size.height.toFloat()
+                        latestOnValueChange((latestValue + delta).coerceIn(0f, 1f))
+                    }
+                )
             }
             .padding(vertical = 13.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
