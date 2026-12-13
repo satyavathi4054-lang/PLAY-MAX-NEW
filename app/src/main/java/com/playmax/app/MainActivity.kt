@@ -2534,6 +2534,16 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             }
         )
 
+        // Subtle PLAY MAX watermark stays over the video surface while playback controls are hidden.
+        Text(
+            text = "PLAY MAX",
+            color = Color.White.copy(alpha = 0.58f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 22.dp)
+        )
+
         val playbackPoster = m.playerBannerImage.ifBlank { m.poster.ifBlank { m.detailsBannerImage.ifBlank { m.homeBannerImage } } }
         if (!firstFrameRendered && playbackPoster.isNotBlank()) {
             DemoAsyncImage(
