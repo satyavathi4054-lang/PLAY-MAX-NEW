@@ -44,6 +44,22 @@ old_start = base.index(
 old_end = base.index("\n}\n\n@Composable\nfun PlayerAction", old_start)
 base = base[:old_start] + new_player_ui + base[old_end:]
 
+# Remove legacy PLAY MAX player-only controls/helpers left below the old PlayerScreen.
+legacy_constants = """private val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
+private val SUB_SIZES = listOf("Small" to 0.8f, "Medium" to 1.1f, "Large" to 1.5f)
+private val QUALITIES = listOf("Auto" to Int.MAX_VALUE, "1080p" to 1080, "720p" to 720, "480p" to 480)
+
+"""
+assert base.count(legacy_constants) == 1
+base = base.replace(legacy_constants, "", 1)
+legacy_helpers_start = base.index("\n@Composable\nfun PlayerAction")
+legacy_helpers_end = base.index("\nprivate fun ExoPlayer.pick", legacy_helpers_start)
+base = base[:legacy_helpers_start] + base[legacy_helpers_end:]
+legacy_audio_helpers = base.index("\nprivate fun langName", base.index("private fun isTeluguAudio"))
+base = base[:legacy_audio_helpers] + "\n"
+assert "fun PlayerAction(" not in base and "fun PanelHeader(" not in base and "fun PanelOption(" not in base
+
+
 assert "delay(1700)" in base, "Build #260 splash timing was unexpectedly changed"
 assert "Prefer Telugu once when this media" in base, "Build #260 Telugu auto-audio selection was lost"
 assert "FirebaseFirestore.getInstance().collection(\"content\")" in base
