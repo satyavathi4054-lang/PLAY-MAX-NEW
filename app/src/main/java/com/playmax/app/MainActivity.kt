@@ -35,12 +35,10 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +53,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -613,32 +612,31 @@ private fun progressKey(movie: Movie, episode: Episode?): String =
 
 @Composable
 fun Root() {
-    // Keep the branded splash visible until the first Firebase movie list is ready.
-    // This prevents a black/empty home screen after a fixed splash timeout.
-    val catalogueReady = MOVIES.isNotEmpty() || !catalogueLoading
+    val context = LocalContext.current
+    var splash by remember { mutableStateOf(true) }
+
+    // Always show the branded splash first, independently of Firestore loading.
+    LaunchedEffect(Unit) {
+        delay(1700)
+        splash = false
+    }
 
     Box(Modifier.fillMaxSize()) {
-        Crossfade(targetState = catalogueReady, label = "catalogue-ready") { ready ->
-            when {
-                !ready -> Box(
-                    Modifier.fillMaxSize().background(Color.Black),
-                    contentAlignment = Alignment.Center
-                ) {
+        Crossfade(targetState = splash, label = "splash") { showSplash ->
+            if (showSplash) {
+                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                     Logo(48.dp)
                 }
-                MOVIES.isNotEmpty() -> App()
-                else -> Box(
-                    Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        catalogueError ?: "No movies available in Firebase",
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
+            } else if (MOVIES.isNotEmpty() || catalogueLoading) {
+                // Enter the app after the branded splash; the catalogue continues loading in the background.
+                App()
+            } else {
+                Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), contentAlignment = Alignment.Center) {
+                    Text(catalogueError ?: "No movies available in Firebase", color = Color.White, textAlign = TextAlign.Center)
                 }
             }
         }
+
     }
 }
 
@@ -2308,16 +2306,12 @@ private suspend fun resolvePlayMaxStream(source: String): Pair<String, Map<Strin
         }
     }
 
-private val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
-private val SUB_SIZES = listOf("Small" to 0.8f, "Medium" to 1.1f, "Large" to 1.5f)
-private val QUALITIES = listOf("Auto" to Int.MAX_VALUE, "1080p" to 1080, "720p" to 720, "480p" to 480)
-
 @Composable
 fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, onNext: () -> Unit, onSelectEpisode: (Episode) -> Unit, onExit: () -> Unit) {
     val ctx = LocalContext.current
     val activity = ctx as ComponentActivity
-    val audioManager = remember(ctx) { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
+    // Player-only brightness: restore the exact previous window setting on exit.
     DisposableEffect(Unit) {
         val originalScreenBrightness = activity.window.attributes.screenBrightness
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -2326,9 +2320,9 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
-            val attrs = activity.window.attributes
-            attrs.screenBrightness = originalScreenBrightness
-            activity.window.attributes = attrs
+            val restoredAttrs = activity.window.attributes
+            restoredAttrs.screenBrightness = originalScreenBrightness
+            activity.window.attributes = restoredAttrs
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             controller.show(WindowInsetsCompat.Type.systemBars())
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -2358,10 +2352,12 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     }
 
     var isPlaying by remember { mutableStateOf(false) }
+    var resolvingStream by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf(true) }
     var retryStream by remember(m.id, episode?.id, trailer, streamUrl) { mutableIntStateOf(0) }
     var firstFrameRendered by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf(false) }
     var playerError by remember(m.id, episode?.id, trailer, streamUrl) { mutableStateOf<String?>(null) }
     LaunchedEffect(streamUrl, retryStream) {
+        resolvingStream = true
         playerError = null
         firstFrameRendered = false
         try {
@@ -2388,28 +2384,48 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 else -> e.message?.takeIf { it.isNotBlank() } ?: "Unable to resolve video URL"
             }
             Log.e("PLAY_MAX_PLAYER", "Stream resolution failed for $playbackTitle: ${streamUrl.substringBefore('?')}", e)
+        } finally {
+            resolvingStream = false
         }
     }
 
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
+    var autoAudioSelectionDone by remember(streamUrl) { mutableStateOf(false) }
     var showCtl by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(false) }
-    var episodesPanel by remember { mutableStateOf(false) }
+    var screenSizePanel by remember { mutableStateOf(false) }
+    var screenSizeMode by rememberSaveable(m.id) { mutableIntStateOf(2) }
     var touch by remember { mutableIntStateOf(0) }
     var speedIdx by remember { mutableIntStateOf(0) }
-    var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_ZOOM) }
+    var subSizeIdx by remember { mutableIntStateOf(1) }
+    var maxH by remember { mutableIntStateOf(Int.MAX_VALUE) }
     var textOff by remember { mutableStateOf(false) }
     var seeking by remember { mutableStateOf(false) }
     var seekValue by remember { mutableStateOf(0f) }
     var dtap by remember { mutableIntStateOf(0) }
     var dtapTick by remember { mutableIntStateOf(0) }
-    var railSide by remember { mutableStateOf("") }
-    var brightnessLevel by remember { mutableStateOf(0.5f) }
+    var adjustmentLabel by remember { mutableStateOf("") }
+    var adjustmentValue by remember { mutableIntStateOf(0) }
     var adjustmentTick by remember { mutableIntStateOf(0) }
-    var volumeLevel by remember { mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)) }
+    var activeAdjustment by remember { mutableStateOf("") }
+    LaunchedEffect(adjustmentTick) {
+        if (activeAdjustment.isNotEmpty()) {
+            delay(1800)
+            activeAdjustment = ""
+        }
+    }
+    val audioManager = remember(ctx) { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    var brightnessLevel by remember { mutableStateOf(0.5f) }
+    var volumeLevel by remember { mutableStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val screenBrightness = activity.window.attributes.screenBrightness
+        brightnessLevel = if (screenBrightness < 0f) 0.5f else screenBrightness
+        val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        volumeLevel = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVolume
+    }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -2421,16 +2437,23 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     .take(6)
                     .mapNotNull { cause ->
                         when (cause) {
-                            is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException -> "HTTP ${cause.responseCode}"
-                            is androidx.media3.datasource.HttpDataSource.InvalidContentTypeException -> "Unsupported content type: ${cause.contentType}"
+                            is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException ->
+                                "HTTP ${cause.responseCode}"
+                            is androidx.media3.datasource.HttpDataSource.InvalidContentTypeException ->
+                                "Unsupported content type: ${cause.contentType}"
                             else -> cause.message?.takeIf { it.isNotBlank() && it != error.message }
                         }
-                    }.distinct().joinToString(" • ")
+                    }
+                    .distinct()
+                    .joinToString(" • ")
                 val rootCause = generateSequence(error as Throwable?) { it.cause }.lastOrNull()
                 val readableError = if (rootCause is NullPointerException) {
                     "The hosting page returned an invalid or unsupported video stream. Use a direct MP4/HLS/DASH video URL or a supported host link."
-                } else details.ifBlank { error.message ?: "Unknown source error" }
-                playerError = listOf(error.errorCodeName, readableError).filter { it.isNotBlank() }.joinToString(": ")
+                } else {
+                    details.ifBlank { error.message ?: "Unknown source error" }
+                }
+                playerError = listOf(error.errorCodeName, readableError)
+                    .filter { it.isNotBlank() }.joinToString(": ")
                 Log.e("PLAY_MAX_PLAYER", "Playback failed for movieId=${m.id}, title=$playbackTitle, code=${error.errorCodeName}, uri=${streamUrl.substringBefore('?')}", error)
                 firstFrameRendered = false
                 showCtl = true
@@ -2445,10 +2468,27 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             if (!trailer) {
                 val d = player.duration
                 val p = player.currentPosition
-                if (d > 0) store.saveProgress(playbackProgressKey, if (p > d * 0.95) 0L else p, d)
+                if (d > 0) {
+                    store.saveProgress(playbackProgressKey, if (p > d * 0.95) 0L else p, d)
+                }
             }
             player.release()
         }
+    }
+
+    // Prefer Telugu once when this media item's audio tracks become available.
+    // The one-shot flag prevents later track updates from overriding a manual choice.
+    LaunchedEffect(streamUrl, tracks) {
+        if (autoAudioSelectionDone) return@LaunchedEffect
+        val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (audioGroups.isEmpty()) return@LaunchedEffect
+        val teluguTrack = audioGroups.asSequence()
+            .flatMap { group -> (0 until group.length).asSequence().map { index -> group to index } }
+            .firstOrNull { (group, index) ->
+                group.isTrackSupported(index) && isTeluguAudio(group.getTrackFormat(index))
+            }
+        autoAudioSelectionDone = true
+        if (teluguTrack != null) player.pick(teluguTrack.first, teluguTrack.second)
     }
 
     LaunchedEffect(player) {
@@ -2458,111 +2498,83 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             delay(400)
         }
     }
+
     LaunchedEffect(showCtl, isPlaying, panel, touch) {
-        if (showCtl && isPlaying && !panel && !locked) {
-            delay(3000)
+        if (showCtl && isPlaying && !panel) {
+            delay(3200)
             showCtl = false
         }
     }
+
     LaunchedEffect(dtapTick) {
-        if (dtapTick > 0) { delay(500); dtap = 0 }
+        if (dtapTick > 0) {
+            delay(500)
+            dtap = 0
+        }
     }
     LaunchedEffect(adjustmentTick) {
-        if (adjustmentTick > 0) { delay(1800); railSide = "" }
+        if (adjustmentTick > 0) {
+            delay(900)
+            adjustmentLabel = ""
+        }
     }
 
     BackHandler {
-        if (panel) {
-            panel = false
-        } else if (episodesPanel) {
-            episodesPanel = false
-            showCtl = true
-            touch++
-        } else if (locked) {
-            locked = false
-            showCtl = true
-        } else {
-            onExit()
-        }
+        if (screenSizePanel) screenSizePanel = false else if (panel) panel = false else onExit()
     }
 
-    val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-    fun setBrightness(value: Float) {
-        val next = value.coerceIn(0.02f, 1f)
-        brightnessLevel = next
-        val attrs = activity.window.attributes
-        attrs.screenBrightness = next
-        activity.window.attributes = attrs
-        railSide = "Brightness"
-        adjustmentTick++
-    }
-    fun setVolume(value: Int) {
-        val next = value.coerceIn(0, maxVolume)
-        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
-        volumeLevel = next
-        railSide = "Volume"
-        adjustmentTick++
-    }
-    fun seekToFraction(fraction: Float) {
-        if (dur > 0) {
-            val next = (fraction.coerceIn(0f, 1f) * dur).toLong()
-            player.seekTo(next)
-            pos = next
-        }
-    }
+    var showEpisodesPanel by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        // Netflix UI only: it receives and controls the existing PLAY MAX ExoPlayer.
+        // Stream resolution, prepare(), progress persistence, listener ownership and
+        // release() remain in this PlayerScreen.
+        NetflixVideoPlayer(
+            exoPlayer = player,
+            introEndMs = m.introEndMs,
+            episodeTitle = if (episode != null) "S${episode.season}:E${episode.number} • ${episode.title}" else playbackTitle,
+            showTitle = m.title,
+            onBackClick = onExit,
+            onNextEpisodeClick = onNext,
+            onEpisodesClick = { showEpisodesPanel = true },
+            showEpisodesButton = m.series && m.episodes.isNotEmpty(),
+            showNextEpisodeButton = m.series && episode != null && !trailer,
+            showLoadingPoster = !firstFrameRendered,
+            loadingPosterUrl = m.playerBannerImage.ifBlank { m.poster.ifBlank { m.detailsBannerImage.ifBlank { m.homeBannerImage } } },
+            loadingPosterAccent = m.color
+        )
 
-    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(locked, panel) {
-        detectTapGestures(
-            onTap = {
-                if (!panel && !locked) { showCtl = !showCtl; touch++ }
-            },
-            onDoubleTap = { offset ->
-                if (!locked && !panel) {
-                    val left = offset.x < size.width / 2f
-                    if (left) player.seekBack() else player.seekForward()
-                    dtap = if (left) -1 else 1
-                    dtapTick++
-                    showCtl = true
+        if (showEpisodesPanel) {
+            val orderedEpisodes = m.episodes.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
+            Dialog(onDismissRequest = { showEpisodesPanel = false }) {
+                Surface(color = Color(0xF0181818), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Episodes", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { showEpisodesPanel = false }) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White) }
+                        }
+                        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                            orderedEpisodes.forEach { ep ->
+                                val selected = episode?.id == ep.id
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) Color(0x33E50914) else Color.Transparent)
+                                    .clickable {
+                                        showEpisodesPanel = false
+                                        if (!selected) onSelectEpisode(ep)
+                                    }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("S${ep.season} E${ep.number}", color = NetflixRed, fontWeight = FontWeight.Bold, modifier = Modifier.width(76.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(ep.title, color = Color.White, fontSize = 14.sp)
+                                        Text(if (selected) "Now Playing" else "Play episode", color = Grey, fontSize = 12.sp)
+                                    }
+                                    if (selected) Icon(Icons.Filled.PlayArrow, contentDescription = "Now Playing", tint = NetflixRed)
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        )
-    }) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { c -> PlayerView(c).apply { useController = false; this.player = player } },
-            update = { v ->
-                if (v.player !== player) v.player = player
-                v.resizeMode = resizeMode
-                v.subtitleView?.apply {
-                    setApplyEmbeddedStyles(false)
-                    setStyle(CaptionStyleCompat(
-                        android.graphics.Color.WHITE, android.graphics.Color.TRANSPARENT,
-                        android.graphics.Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
-                        android.graphics.Color.BLACK, null
-                    ))
-                    setBottomPaddingFraction(0.17f)
-                }
-            }
-        )
-
-        // Subtle PLAY MAX watermark stays over the video surface while playback controls are hidden.
-        Text(
-            text = "PLAY MAX",
-            color = Color.White.copy(alpha = 0.58f),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.4.sp,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 22.dp)
-        )
-
-        val playbackPoster = m.playerBannerImage.ifBlank { m.poster.ifBlank { m.detailsBannerImage.ifBlank { m.homeBannerImage } } }
-        if (!firstFrameRendered && playbackPoster.isNotBlank()) {
-            DemoAsyncImage(
-                model = playbackPoster, contentDescription = "${m.title} poster",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().background(Color.Black), accent = m.color
-            )
         }
+
         if (playerError != null) {
             Column(
                 Modifier.align(Alignment.Center).padding(24.dp)
@@ -2579,385 +2591,6 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                 }
             }
         }
-
-        // Swipe gestures: left side adjusts brightness, right side adjusts volume.
-        Box(Modifier.fillMaxSize().pointerInput(locked, panel) {
-            var side = 0
-            detectVerticalDragGestures(
-                onDragStart = { point -> side = if (point.x < size.width / 2f) -1 else 1 },
-                onVerticalDrag = { change, dragAmount ->
-                    if (!locked && !panel) {
-                        change.consume()
-                        val delta = (-dragAmount / size.height.toFloat()).coerceIn(-0.08f, 0.08f)
-                        if (side < 0) {
-                            val current = if (activity.window.attributes.screenBrightness < 0f) brightnessLevel else activity.window.attributes.screenBrightness
-                            setBrightness(current + delta * 2.2f)
-                        } else {
-                            val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                            setVolume((current + delta * maxVolume * 2.2f).toInt())
-                        }
-                        showCtl = true
-                    }
-                }
-            )
-        })
-
-        if (dtap != 0 && !locked) {
-            Column(
-                Modifier.align(if (dtap < 0) Alignment.CenterStart else Alignment.CenterEnd)
-                    .padding(horizontal = 60.dp).clip(CircleShape)
-                    .background(Color(0x44FFFFFF)).padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(if (dtap < 0) Icons.Filled.Replay10 else Icons.Filled.Forward10,
-                    contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
-                Text(if (dtap < 0) "−10" else "+10", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        // Netflix-style side sliders stay visible with the controls, not only after a swipe.
-        if (showCtl && !locked && !panel) {
-            Box(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier.align(Alignment.CenterStart).padding(start = 18.dp)
-                        .width(42.dp).height(170.dp)
-                        .clip(RoundedCornerShape(22.dp)).background(Color(0xAA202020))
-                        .padding(vertical = 10.dp)
-                        .pointerInput(brightnessLevel) {
-                            detectVerticalDragGestures(onVerticalDrag = { change, dragAmount ->
-                                change.consume()
-                                setBrightness(brightnessLevel - dragAmount / size.height.toFloat())
-                                showCtl = true
-                            })
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White,
-                        modifier = Modifier.size(18.dp))
-                    Box(Modifier.width(5.dp).weight(1f).clip(RoundedCornerShape(3.dp))
-                        .background(Color(0x66FFFFFF)), contentAlignment = Alignment.BottomCenter) {
-                        Box(Modifier.fillMaxWidth().fillMaxHeight(brightnessLevel.coerceIn(0.02f, 1f))
-                            .clip(RoundedCornerShape(3.dp)).background(Color.White))
-                    }
-                    Text("${(brightnessLevel * 100).toInt()}%", color = Color.White, fontSize = 9.sp)
-                }
-                Column(
-                    Modifier.align(Alignment.CenterEnd).padding(end = 18.dp)
-                        .width(42.dp).height(170.dp)
-                        .clip(RoundedCornerShape(22.dp)).background(Color(0xAA202020))
-                        .padding(vertical = 10.dp)
-                        .pointerInput(volumeLevel, maxVolume) {
-                            detectVerticalDragGestures(onVerticalDrag = { change, dragAmount ->
-                                change.consume()
-                                val delta = -dragAmount / size.height.toFloat()
-                                setVolume(volumeLevel + (delta * maxVolume).toInt())
-                                showCtl = true
-                            })
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", tint = Color.White,
-                        modifier = Modifier.size(18.dp))
-                    val volumeFraction = volumeLevel.toFloat() / maxVolume.toFloat()
-                    Box(Modifier.width(5.dp).weight(1f).clip(RoundedCornerShape(3.dp))
-                        .background(Color(0x66FFFFFF)), contentAlignment = Alignment.BottomCenter) {
-                        Box(Modifier.fillMaxWidth().fillMaxHeight(volumeFraction.coerceIn(0.02f, 1f))
-                            .clip(RoundedCornerShape(3.dp)).background(Color.White))
-                    }
-                    Text("${(volumeFraction * 100).toInt()}%", color = Color.White, fontSize = 9.sp)
-                }
-            }
-        }
-
-        AnimatedVisibility(visible = showCtl && !locked && !panel, enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.fillMaxWidth().align(Alignment.TopCenter)
-                        .background(Brush.verticalGradient(listOf(Color(0xAA000000), Color.Transparent)))
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onExit, modifier = Modifier.size(42.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(playbackTitle, color = Color.White, fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp, maxLines = 1)
-                        if (episode != null) {
-                            Text(
-                                "${m.title}  •  S${episode.season}:E${episode.number}",
-                                color = Color(0xFFCCCCCC),
-                                fontSize = 12.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                    IconButton(onClick = { railSide = "Brightness"; adjustmentTick++ }, modifier = Modifier.size(42.dp)) {
-                        Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White)
-                    }
-                    IconButton(onClick = { railSide = "Volume"; adjustmentTick++ }, modifier = Modifier.size(42.dp)) {
-                        Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", tint = Color.White)
-                    }
-                }
-
-                val introEnd = m.introEndMs
-                if (introEnd > 0L && pos in 2_000L until introEnd && dur > introEnd) {
-                    FilledButton("Skip Intro", Icons.Filled.SkipNext, Color.White, Color.Black,
-                        Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 22.dp)) {
-                        player.seekTo(introEnd)
-                        pos = introEnd
-                        showCtl = true
-                        touch++
-                    }
-                }
-
-                Row(
-                    Modifier.align(Alignment.Center),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(64.dp)
-                ) {
-                    IconButton(onClick = { player.seekBack(); showCtl = true; touch++ }, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.Filled.Replay10, contentDescription = "Back 10 seconds", tint = Color.White, modifier = Modifier.size(42.dp))
-                    }
-                    Box(
-                        Modifier.size(72.dp).clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.45f))
-                            .clickable {
-                                if (player.isPlaying) player.pause() else player.play()
-                                showCtl = true
-                                touch++
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = "Play or pause",
-                            tint = Color.White,
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
-                    IconButton(onClick = { player.seekForward(); showCtl = true; touch++ }, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.Filled.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(42.dp))
-                    }
-                }
-
-                Column(
-                    Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000))))
-                        .padding(horizontal = 18.dp).padding(top = 22.dp, bottom = 10.dp)
-                ) {
-                    val fraction = if (dur > 0) (if (seeking) seekValue else pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
-                    Slider(
-                        value = fraction,
-                        onValueChange = {
-                            seeking = true
-                            seekValue = it
-                            showCtl = true
-                        },
-                        onValueChangeFinished = {
-                            seekToFraction(seekValue)
-                            seeking = false
-                            touch++
-                        },
-                        colors = SliderDefaults.colors(
-                            thumbColor = Red,
-                            activeTrackColor = Red,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.35f)
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(24.dp)
-                    )
-                    val remainingSeconds = ((dur - pos).coerceAtLeast(0L) / 1000L)
-                    val remainingHours = remainingSeconds / 3600L
-                    val remainingMinutes = (remainingSeconds % 3600L + 59L) / 60L
-                    val remainingText = (if (remainingHours > 0) "${remainingHours}h " else "") + "${remainingMinutes}m left"
-                    Row(Modifier.fillMaxWidth().padding(top = 1.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(fmt(pos), color = Color(0xFFDDDDDD), fontSize = 12.sp)
-                        Text(remainingText, color = Color(0xFFDDDDDD), fontSize = 12.sp)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            Modifier.widthIn(min = 64.dp).clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    speedIdx = (speedIdx + 1) % SPEEDS.size
-                                    player.setPlaybackSpeed(SPEEDS[speedIdx])
-                                    touch++
-                                }.padding(horizontal = 4.dp, vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("${SPEEDS[speedIdx]}x", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Text("Speed", color = Color.White, fontSize = 12.sp)
-                        }
-                        PlayerAction(if (locked) Icons.Filled.LockOpen else Icons.Filled.Lock, "Lock") {
-                            locked = true
-                            showCtl = false
-                        }
-                        PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true; railSide = "" }
-                        PlayerAction(Icons.Filled.Tune, if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) "Fit" else "Zoom") {
-                            resizeMode = if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                            touch++
-                        }
-                        if (m.series && m.episodes.isNotEmpty()) PlayerAction(Icons.Filled.Tune, "Episodes") { episodesPanel = true; showCtl = true; touch++ }
-                        if (m.series && episode != null && !trailer) PlayerAction(Icons.Filled.SkipNext, "Next") { onNext() }
-                    }
-                }
-            }
-        }
-
-        if (locked) {
-            IconButton(
-                onClick = { locked = false; showCtl = true; touch++ },
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = 18.dp)
-                    .size(52.dp).clip(CircleShape).background(Color(0x66333333))
-            ) {
-                Icon(Icons.Filled.LockOpen, contentDescription = "Unlock", tint = Color.White, modifier = Modifier.size(26.dp))
-            }
-        }
-
-        if (episodesPanel) {
-            val orderedEpisodes = m.episodes.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
-            Box(Modifier.fillMaxSize().background(Color(0xE8000000))) {
-                Column(
-                    Modifier.fillMaxWidth().fillMaxHeight(0.82f).align(Alignment.Center)
-                        .padding(horizontal = 24.dp).clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xF0181818))
-                        .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(18.dp))
-                        .padding(18.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Episodes", color = Color.White, fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { episodesPanel = false; showCtl = true; touch++ }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
-                        }
-                    }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        orderedEpisodes.forEach { ep ->
-                            val selected = episode?.id == ep.id
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(if (selected) Color(0x33E50914) else Color.Transparent)
-                                    .clickable {
-                                        episodesPanel = false
-                                        if (!selected) onSelectEpisode(ep)
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("S${ep.season} E${ep.number}", color = Red,
-                                    fontWeight = FontWeight.Bold, modifier = Modifier.width(72.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(ep.title, color = Color.White, fontSize = 14.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-                                    Text(if (selected) "Now Playing" else "Play episode",
-                                        color = Grey, fontSize = 12.sp)
-                                }
-                                if (selected) Icon(Icons.Filled.PlayArrow, contentDescription = "Now Playing", tint = Red)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (panel) {
-            val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-            val subtitles = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-            Box(Modifier.fillMaxSize().background(Color(0xE8000000))) {
-                Column(
-                    Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 26.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xF0181818))
-                        .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(18.dp))
-                        .padding(18.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Audio & Subtitles", color = Color.White, fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { panel = false; showCtl = true; touch++ }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            PanelHeader("Audio")
-                            if (audio.isEmpty()) PanelOption("Default", true) {}
-                            audio.forEach { group ->
-                                for (index in 0 until group.length) {
-                                    val supported = group.isTrackSupported(index)
-                                    PanelOption(
-                                        if (supported) audioLabel(group.getTrackFormat(index)) else "${audioLabel(group.getTrackFormat(index))} (Not supported)",
-                                        group.isTrackSelected(index), enabled = supported
-                                    ) { if (supported) { player.pick(group, index); panel = false; showCtl = true } }
-                                }
-                            }
-                        }
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            PanelHeader("Subtitles")
-                            PanelOption("Off", textOff || subtitles.none { it.isSelected }) {
-                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-                                textOff = true
-                            }
-                            subtitles.forEach { group ->
-                                for (index in 0 until group.length) {
-                                    PanelOption(langName(group.getTrackFormat(index)),
-                                        group.isTrackSelected(index) && !textOff) {
-                                        player.pick(group, index)
-                                        textOff = false
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    TextButton(onClick = { panel = false; showCtl = true; touch++ },
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) {
-                        Text("Done", color = Color.White)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun PlayerAction(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Column(
-        Modifier.widthIn(min = 64.dp).clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
-        Text(label, color = Color.White, fontSize = 12.sp, maxLines = 1)
-    }
-}
-
-@Composable
-fun PanelHeader(text: String) {
-    Text(text, color = Color(0xFFE50914), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 7.dp))
-}
-
-@Composable
-fun PanelOption(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Color(0x33E50914) else Color(0x22111111))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.width(28.dp)) {
-            if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = Red, modifier = Modifier.size(20.dp))
-        }
-        Text(label, color = if (!enabled) Color(0xFF777777) else if (selected) Color.White else Grey, fontSize = 15.sp)
     }
 }
 
@@ -2975,48 +2608,3 @@ private fun isTeluguAudio(f: Format): Boolean {
     return f.label.orEmpty().contains("Telugu", ignoreCase = true)
 }
 
-private fun langName(f: Format): String {
-    // Prefer the actual language metadata; container/encoder labels often contain uploader names.
-    val code = f.language?.takeIf { it.isNotBlank() && !it.equals("und", true) }
-    val fromCode = code?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH) }
-        ?.takeIf { it.isNotBlank() && !it.equals("und", true) }
-    if (fromCode != null) return fromCode.replaceFirstChar { it.uppercase() }
-
-    val raw = f.label.orEmpty()
-    val known = listOf("Tamil", "Telugu", "English", "Hindi", "Malayalam", "Kannada")
-    return known.firstOrNull { raw.contains(it, ignoreCase = true) } ?: "Unknown"
-}
-
-private fun audioLabel(f: Format): String {
-    val language = langName(f)
-    val brand = when (language) {
-        "Telugu", "Tamil", "English", "Hindi", "Malayalam", "Kannada" -> "Play Max $language"
-        else -> "Play Max $language"
-    }
-    val channels = when (f.channelCount) {
-        1 -> "1.0"
-        2 -> "2.0"
-        6 -> "5.1"
-        8 -> "7.1"
-        else -> ""
-    }
-    return if (channels.isNotBlank() && brand != "Unknown") "$brand - $channels" else brand
-}
-
-private fun subtitleLabel(f: Format): String {
-    // Never expose uploader, website, or legacy branding from container track labels.
-    // Use the parsed language only; unknown tracks receive a neutral PLAY MAX label.
-    val language = langName(f)
-    return when (language) {
-        "Telugu", "Tamil", "English", "Hindi", "Malayalam", "Kannada" -> "Play Max $language"
-        else -> "Play Max Subtitle"
-    }
-}
-
-private fun fmt(ms: Long): String {
-    val s = (ms.coerceAtLeast(0) / 1000).toInt()
-    val h = s / 3600
-    val m = (s % 3600) / 60
-    val sec = s % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
-}
