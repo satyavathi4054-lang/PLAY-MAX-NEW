@@ -43,27 +43,13 @@ jobs:
           ! grep -q 'fun PanelHeader(' app/src/main/java/com/playmax/app/MainActivity.kt
           ! grep -q 'fun PanelOption(' app/src/main/java/com/playmax/app/MainActivity.kt
 
-      - name: Update repository APK build workflow for the new Player sources
+      - name: Package Netflix Player sources into the Android project ZIP
         shell: bash
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path(".github/workflows/build-user-apk.yml")
-          s = p.read_text()
-          branch_line = "    branches: [ main, feature/demo-v6-integration, feature/mkv-audio-track-title ]"
-          branch_new = "    branches: [ main, feature/demo-v6-integration, feature/mkv-audio-track-title, feature/netflix-player-build260 ]"
-          if branch_line in s:
-              s = s.replace(branch_line, branch_new, 1)
-          path_line = "      - 'app/src/main/java/com/playmax/app/MainActivity.kt'"
-          path_new = path_line + "\n      - 'app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt'\n      - 'app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt'"
-          assert path_line in s
-          s = s.replace(path_line, path_new, 1)
-          copy_line = "          cp app/src/main/java/com/playmax/app/MainActivity.kt extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/MainActivity.kt"
-          copy_new = copy_line + "\n          cp app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt\n          cp app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt extracted/PLAY_MAX_FIREBASE_COMPOSE_SOURCE/app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt"
-          assert copy_line in s
-          s = s.replace(copy_line, copy_new, 1)
-          p.write_text(s)
-          PY
+          set -euo pipefail
+          rm -f PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip
+          (cd extracted && zip -qr ../PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip PLAY_MAX_FIREBASE_COMPOSE_SOURCE)
+          ls -lh PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -111,7 +97,7 @@ jobs:
           git add app/src/main/java/com/playmax/app/MainActivity.kt
           git add app/src/main/java/com/playmax/app/NetflixPlayerScreen.kt
           git add app/src/main/java/com/playmax/app/AudioSubtitlesDialog.kt
-          git add .github/workflows/build-user-apk.yml
+          git add PLAY_MAX_FIREBASE_COMPOSE_SOURCE_FIRESTORE_ONLY_UPDATED.zip
           git commit -m "Integrate Netflix Player UI on Build 260 base"
           git push origin HEAD:feature/netflix-player-build260
 
