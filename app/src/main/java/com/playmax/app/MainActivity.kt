@@ -2729,7 +2729,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             showCtl = false
                         }
                         PlayerAction(Icons.Filled.Subtitles, "Audio & Subtitles") { panel = true; railSide = "" }
-                        PlayerAction(Icons.Filled.Fullscreen, if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) "Fit" else "Zoom") {
+                        PlayerAction(Icons.Filled.AspectRatio, if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) "Fit" else "Zoom") {
                             resizeMode = if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                             touch++
                         }
