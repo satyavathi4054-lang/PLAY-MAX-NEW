@@ -887,6 +887,9 @@ fun App() {
                         }
                     }
                 },
+                onSelectEpisode = { selectedEpisode ->
+                    playReq = PlayReq(req.id, false, selectedEpisode)
+                },
                 onExit = { playReq = null }
             )
 
@@ -2310,7 +2313,7 @@ private val SUB_SIZES = listOf("Small" to 0.8f, "Medium" to 1.1f, "Large" to 1.5
 private val QUALITIES = listOf("Auto" to Int.MAX_VALUE, "1080p" to 1080, "720p" to 720, "480p" to 480)
 
 @Composable
-fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, onNext: () -> Unit, onExit: () -> Unit) {
+fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, onNext: () -> Unit, onSelectEpisode: (Episode) -> Unit, onExit: () -> Unit) {
     val ctx = LocalContext.current
     val activity = ctx as ComponentActivity
     val audioManager = remember(ctx) { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -2394,6 +2397,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
     var showCtl by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(false) }
+    var episodesPanel by remember { mutableStateOf(false) }
     var touch by remember { mutableIntStateOf(0) }
     var speedIdx by remember { mutableIntStateOf(0) }
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_ZOOM) }
@@ -2734,6 +2738,7 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                             resizeMode = if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                             touch++
                         }
+                        if (m.series && m.episodes.isNotEmpty()) PlayerAction(Icons.Filled.List, "Episodes") { episodesPanel = true; showCtl = true; touch++ }
                         PlayerAction(Icons.Filled.SkipNext, "Next") { if (!trailer) onNext() }
                     }
                 }
@@ -2747,6 +2752,53 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
                     .size(52.dp).clip(CircleShape).background(Color(0x66333333))
             ) {
                 Icon(Icons.Filled.LockOpen, contentDescription = "Unlock", tint = Color.White, modifier = Modifier.size(26.dp))
+            }
+        }
+
+        if (episodesPanel) {
+            val orderedEpisodes = m.episodes.sortedWith(compareBy<Episode> { it.season }.thenBy { it.number })
+            Box(Modifier.fillMaxSize().background(Color(0xE8000000))) {
+                Column(
+                    Modifier.fillMaxWidth().fillMaxHeight(0.82f).align(Alignment.Center)
+                        .padding(horizontal = 24.dp).clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xF0181818))
+                        .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(18.dp))
+                        .padding(18.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Episodes", color = Color.White, fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { episodesPanel = false; showCtl = true; touch++ }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                        }
+                    }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        orderedEpisodes.forEach { ep ->
+                            val selected = episode?.id == ep.id
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(if (selected) Color(0x33E50914) else Color.Transparent)
+                                    .clickable {
+                                        episodesPanel = false
+                                        if (!selected) onSelectEpisode(ep)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("S${ep.season} E${ep.number}", color = Red,
+                                    fontWeight = FontWeight.Bold, modifier = Modifier.width(72.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(ep.title, color = Color.White, fontSize = 14.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                    Text(if (selected) "Now Playing" else "Play episode",
+                                        color = Grey, fontSize = 12.sp)
+                                }
+                                if (selected) Icon(Icons.Filled.PlayArrow, contentDescription = "Now Playing", tint = Red)
+                            }
+                        }
+                    }
+                }
             }
         }
 
