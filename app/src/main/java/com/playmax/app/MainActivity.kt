@@ -2615,35 +2615,59 @@ fun PlayerScreen(m: Movie, trailer: Boolean, episode: Episode?, store: Store, on
             }
         }
 
-        if (railSide.isNotEmpty() && !locked && !panel) {
-            val isBrightness = railSide == "Brightness"
-            val level = if (isBrightness) brightnessLevel else volumeLevel.toFloat() / maxVolume
-            Column(
-                Modifier.align(if (isBrightness) Alignment.CenterStart else Alignment.CenterEnd)
-                    .padding(horizontal = 14.dp).width(54.dp).height(210.dp)
-                    .clip(RoundedCornerShape(27.dp)).background(Color(0xD9282828))
-                    .padding(vertical = 12.dp)
-                    .pointerInput(isBrightness) {
-                        detectVerticalDragGestures(
-                            onVerticalDrag = { change, dragAmount ->
+        // Netflix-style side sliders stay visible with the controls, not only after a swipe.
+        if (showCtl && !locked && !panel) {
+            Box(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.align(Alignment.CenterStart).padding(start = 18.dp)
+                        .width(42.dp).height(170.dp)
+                        .clip(RoundedCornerShape(22.dp)).background(Color(0xAA202020))
+                        .padding(vertical = 10.dp)
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                setBrightness(brightnessLevel - dragAmount / size.height.toFloat())
+                                showCtl = true
+                            })
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Icon(Icons.Filled.WbSunny, contentDescription = "Brightness", tint = Color.White,
+                        modifier = Modifier.size(18.dp))
+                    Box(Modifier.width(5.dp).weight(1f).clip(RoundedCornerShape(3.dp))
+                        .background(Color(0x66FFFFFF)), contentAlignment = Alignment.BottomCenter) {
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(brightnessLevel.coerceIn(0.02f, 1f))
+                            .clip(RoundedCornerShape(3.dp)).background(Color.White))
+                    }
+                    Text("${(brightnessLevel * 100).toInt()}%", color = Color.White, fontSize = 9.sp)
+                }
+                Column(
+                    Modifier.align(Alignment.CenterEnd).padding(end = 18.dp)
+                        .width(42.dp).height(170.dp)
+                        .clip(RoundedCornerShape(22.dp)).background(Color(0xAA202020))
+                        .padding(vertical = 10.dp)
+                        .pointerInput(maxVolume) {
+                            detectVerticalDragGestures(onVerticalDrag = { change, dragAmount ->
                                 change.consume()
                                 val delta = -dragAmount / size.height.toFloat()
-                                if (isBrightness) setBrightness(brightnessLevel + delta)
-                                else setVolume(volumeLevel + (delta * maxVolume).toInt())
-                            }
-                        )
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Icon(if (isBrightness) Icons.Filled.WbSunny else Icons.Filled.VolumeUp,
-                    contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                Box(Modifier.width(8.dp).weight(1f).clip(RoundedCornerShape(4.dp)).background(Color(0x66FFFFFF)),
-                    contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(level.coerceIn(0.02f, 1f))
-                        .clip(RoundedCornerShape(4.dp)).background(Color.White))
+                                setVolume(volumeLevel + (delta * maxVolume).toInt())
+                                showCtl = true
+                            })
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", tint = Color.White,
+                        modifier = Modifier.size(18.dp))
+                    val volumeFraction = volumeLevel.toFloat() / maxVolume.toFloat()
+                    Box(Modifier.width(5.dp).weight(1f).clip(RoundedCornerShape(3.dp))
+                        .background(Color(0x66FFFFFF)), contentAlignment = Alignment.BottomCenter) {
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(volumeFraction.coerceIn(0.02f, 1f))
+                            .clip(RoundedCornerShape(3.dp)).background(Color.White))
+                    }
+                    Text("${(volumeFraction * 100).toInt()}%", color = Color.White, fontSize = 9.sp)
                 }
-                Text("${(level * 100).toInt()}%", color = Color.White, fontSize = 10.sp)
             }
         }
 
