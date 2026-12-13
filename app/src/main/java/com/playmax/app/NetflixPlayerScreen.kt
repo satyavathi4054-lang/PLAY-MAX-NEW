@@ -75,7 +75,7 @@ fun NetflixVideoPlayer(
     val context = LocalContext.current
     val activity = context as? Activity
 
-    var isPlaying by remember { mutableStateOf(true) }
+    var isPlaying by remember(exoPlayer) { mutableStateOf(exoPlayer.isPlaying) }
     var videoAspectRatio by remember { mutableFloatStateOf(16f / 9f) }
     var currentPosition by remember { mutableLongStateOf(0L) }
     var totalDuration by remember { mutableLongStateOf(0L) }
@@ -89,9 +89,9 @@ fun NetflixVideoPlayer(
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
 
-    var brightness by remember { mutableFloatStateOf(0.55f) }
+    var brightness by remember(activity) { mutableFloatStateOf(activity?.window?.attributes?.screenBrightness?.let { if (it < 0f) 0.55f else it.coerceIn(0.05f, 1f) } ?: 0.55f) }
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
-    val maxVolume = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
+    val maxVolume = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
     var volume by remember {
         mutableFloatStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVolume)
     }
